@@ -59,7 +59,8 @@ A unified Linux desktop companion and command-line utility for tracking your **O
 | :--- | :--- | :--- |
 | **OS** | Fedora 39+, Arch, Ubuntu 24.04+, openSUSE, Manjaro | Any modern Linux |
 | **KDE Plasma** | Plasma 6.0+ (Qt 6.5+) | Plasma 6.5+ (Qt 6.7+) |
-| **GNOME Shell** | GNOME Shell 46 | GNOME Shell 46–50 |
+| **GNOME Shell** | GNOME Shell 46 | GNOME Shell 46–51 |
+| **GNOME Preferences (GTK)** | GTK 4.10+ / libadwaita 1.4+ | GTK 4.14+ / libadwaita 1.5+ (stock with GNOME 46–51) |
 | **Dependencies** | `curl`, `glib-compile-schemas` | Pre-installed on modern distros |
 
 ---
@@ -85,7 +86,7 @@ This automatically:
 
 ## 🐧 GNOME Shell Extension
 
-The same usage tracker also ships as a GNOME Shell panel extension (UUID `opencodego-usage@mayanktaker.com`, GNOME Shell 46–50):
+The same usage tracker also ships as a GNOME Shell panel extension (UUID `opencodego-usage@mayanktaker.com`, GNOME Shell 46–51):
 
 ```bash
 bash gnome-extension/install.sh
@@ -202,7 +203,7 @@ OpencodeGo-KDE-GNOME/
 │   ├── opencode-usage-completion.bash
 │   └── opencode-usage-completion.zsh
 ├── gnome-extension/
-│   ├── metadata.json                # Extension manifest (GNOME Shell 46–50)
+│   ├── metadata.json                # Extension manifest (GNOME Shell 46–51)
 │   ├── extension.js                 # Panel indicator, async curl transport, timer
 │   ├── popup.js                     # Hover popup: header, 3 usage bars, footer
 │   ├── settings.js                  # gsettings schema resolution + key names
