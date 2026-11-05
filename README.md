@@ -200,9 +200,9 @@ OpencodeGo-KDE-GNOME/
 │   │   ├── FullRepresentation.qml   # Expanded popup
 │   │   ├── UsageHeader.qml          # Title, refresh, full-bleed stripe
 │   │   ├── HorizontalUsageBars.qml  # Progress bars + reset brackets
-│   │   ├── UsageBarChart.qml        # Bar chart component
+│   │   ├── UsageTrendChart.qml     # 24h trend sparkline
 │   │   ├── UsageFetcher.qml         # curl transport via executable engine
-│   │   ├── ViewSelector.qml         # (disabled) tab bar
+│   │   ├── configTray.qml           # System tray hosting & badge settings
 │   │   ├── configGeneral.qml        # Settings: workspace, cookie, Test button
 │   │   ├── configAppearance.qml     # Theme presets, toggles & color pickers
 │   │   └── configAbout.qml          # Credits, GitHub repo & support

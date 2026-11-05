@@ -12,12 +12,6 @@ import "../code/api.js" as Api
 Rectangle {
     id: fullRoot
 
-    // Layout mode is fixed to horizontal (tabbed/all-in-one views disabled)
-    property string layoutMode: "horizontal"
-    property bool isTabbed: false
-    property bool isAllInOne: false
-    property bool isHorizontal: true
-
     // State properties populated from main.qml
     property var usageData: null
     property int usagePercent: 0
@@ -59,14 +53,6 @@ Rectangle {
     gradient: Gradient {
         GradientStop { position: 0.0; color: Qt.lighter(backgroundColor, 1.06) }
         GradientStop { position: 1.0; color: Qt.darker(backgroundColor, 1.04) }
-    }
-
-    // Connections listening for live configuration property updates
-    Connections {
-        target: Plasmoid.configuration
-        function onDisplayLayoutChanged() {
-            fullRoot.layoutMode = Plasmoid.configuration.displayLayout || "horizontal";
-        }
     }
 
     // Full-bleed header strip spanning the card's full width at the top
@@ -122,7 +108,6 @@ Rectangle {
         // Horizontal Usage Bars component
         HorizontalUsageBars {
             id: horizontalBars
-            visible: fullRoot.isHorizontal
             Layout.fillWidth: true
             Layout.fillHeight: false
             Layout.preferredHeight: horizontalBars.implicitHeight

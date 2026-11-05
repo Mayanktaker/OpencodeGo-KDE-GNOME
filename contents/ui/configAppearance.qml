@@ -1,5 +1,5 @@
 // © Mayanktaker Computers & Web Development | https://mayanktaker.com
-// Appearance configuration page with layout mode selector, title toggle, border toggle, dark & white theme presets, and custom color pickers
+// Appearance configuration page with title toggle, border toggle, dark & white theme presets, and custom color pickers
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -16,7 +16,6 @@ Item {
     property bool isApplyingPreset: false
 
     // Configuration property aliases bound automatically via cfg_ prefix to main.xml
-    property alias cfg_displayLayout: displayLayoutField.text
     property alias cfg_showTitle: showTitleCheckBox.checked
     property alias cfg_showBorder: showBorderCheckBox.checked
     property alias cfg_showBarIcons: showBarIconsCheckBox.checked
@@ -38,11 +37,6 @@ Item {
         anchors.margins: 16
 
         // Hidden text fields backing String property aliases for KQuickConfigModule
-        QQC2.TextField {
-            id: displayLayoutField
-            visible: false
-        }
-
         QQC2.TextField {
             id: activePresetField
             visible: false
@@ -138,27 +132,6 @@ Item {
             }
             activePresetField.text = presetId;
             configAppearanceRoot.isApplyingPreset = false;
-        }
-
-        // Layout style mode combo box selector
-        QQC2.ComboBox {
-            id: layoutCombo
-            Kirigami.FormData.label: i18n("Display Layout:")
-            textRole: "text"
-            valueRole: "value"
-            model: [
-                { text: i18n("Tabbed View (Hourly / Weekly / Monthly Tabs)"), value: "tabbed" },
-                { text: i18n("All-in-One Dashboard (All 3 Charts Together)"), value: "all_in_one" },
-                { text: i18n("Horizontal Progress Bars (Compact Progress Rows)"), value: "horizontal" }
-            ]
-            currentIndex: {
-                if (displayLayoutField.text === "all_in_one") return 1;
-                if (displayLayoutField.text === "horizontal") return 2;
-                return 0;
-            }
-            onActivated: {
-                displayLayoutField.text = currentValue;
-            }
         }
 
         // Header title visibility toggle checkbox

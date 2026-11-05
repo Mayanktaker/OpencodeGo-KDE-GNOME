@@ -50,10 +50,6 @@
             <!-- Toggle the 24-hour usage trend chart under the progress bars -->
             <default>true</default>
         </entry>
-        <entry name="displayLayout" type="String">
-            <!-- Layout mode: "tabbed" (Tab switcher), "all_in_one" (All 3 charts), or "horizontal" (Progress rows) -->
-            <default>tabbed</default>
-        </entry>
         <entry name="showTitle" type="Bool">
             <!-- Toggle widget header title section display -->
             <default>true</default>

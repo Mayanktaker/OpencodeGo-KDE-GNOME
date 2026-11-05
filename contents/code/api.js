@@ -335,56 +335,6 @@ function secondsUntil(value) {
     return Math.max(0, Math.round((ms - Date.now()) / 1000));
 }
 
-// Extracts the usage windows from the authenticated SolidJS Go page's inlined store state (legacy HTML)
-function parseSolidUsageStore(responseText) {
-    // The three rolling usage windows the legacy OpenCode Go page exposed
-    var windows = ["rollingUsage", "weeklyUsage", "monthlyUsage"];
-    var results = {};
-    var found = false;
-    for (var i = 0; i < windows.length; i++) {
-        var key = windows[i];
-        var keyIdx = responseText.indexOf(key + ":$R");
-        if (keyIdx === -1) continue;
-        found = true;
-        // Read a fixed-size chunk after the marker to tolerate slightly different field ordering
-        var chunk = responseText.substr(keyIdx, 300);
-        var pctMatch = chunk.match(/usagePercent[^\d]*(\d+)/);
-        var resetMatch = chunk.match(/resetInSec:(\d+)/);
-        // Only record the window when its percentage was actually found
-        if (pctMatch) {
-            results[key] = parseInt(pctMatch[1], 10);
-            if (resetMatch) results[key + "Reset"] = parseInt(resetMatch[1], 10);
-        }
-    }
-    if (!found) return null;
-
-    // Headline badge follows the same weekly-quota convention the widget's mock data uses
-    var headline = results.weeklyUsage !== undefined ? results.weeklyUsage
-                  : (results.monthlyUsage !== undefined ? results.monthlyUsage
-                  : (results.rollingUsage !== undefined ? results.rollingUsage : 0));
-    // Reset countdown of the headline window (weekly first), exposed for the header
-    var headlineResetSec = results.weeklyUsageReset !== undefined ? results.weeklyUsageReset
-                         : (results.monthlyUsageReset !== undefined ? results.monthlyUsageReset
-                         : (results.rollingUsageReset !== undefined ? results.rollingUsageReset : 0));
-
-    return {
-        isMock: false,
-        planName: "OpenCode Go Usage Tracker",
-        billingPeriod: "Rolling / Weekly / Monthly",
-        usagePercent: headline,
-        // Per-window reset countdowns (seconds) used by the per-window bracket labels
-        resetSeconds: {
-            hourly: results.rollingUsageReset || 0,
-            weekly: results.weeklyUsageReset || 0,
-            monthly: results.monthlyUsageReset || 0
-        },
-        hourly: results.rollingUsage !== undefined ? [{ label: "Rolling", value: results.rollingUsage, maxValue: 100 }] : [],
-        weekly: results.weeklyUsage !== undefined ? [{ label: "Weekly", value: results.weeklyUsage, maxValue: 100 }] : [],
-        monthly: results.monthlyUsage !== undefined ? [{ label: "Monthly", value: results.monthlyUsage, maxValue: 100 }] : [],
-        lastRefreshed: new Date().toLocaleTimeString()
-    };
-}
-
 // Parses the OpenCode Console go/status JSON (access.meters.fiveHour/week/month) into the widget model.
 // Returns null when the payload is not the console shape so other parsers can try.
 function parseConsoleGoStatus(data) {
@@ -456,7 +406,8 @@ function parseConsoleGoStatus(data) {
     };
 }
 
-// Smart parser capable of extracting usage data from console JSON, legacy Next.js HTML, or page text
+// Smart parser for the console payload: JSON first, then the two HTML error pages
+// that still carry a useful diagnosis (login redirect, SPA shell)
 function parseAnyResponse(responseText) {
     var trimmed = responseText.trim();
 
@@ -495,44 +446,9 @@ function parseAnyResponse(responseText) {
         throw new Error("Auth Cookie is invalid or expired. Please update Auth Cookie in settings.");
     }
 
-    // Case 3: Console SPA shell returned instead of JSON — the widget is pointed at an HTML route
+    // Case 4: Console SPA shell returned instead of JSON — the widget is pointed at an HTML route
     if (isConsoleShell(trimmed)) {
         throw new Error("Console returned HTML instead of JSON. Update the widget, or re-check the Workspace ID.");
-    }
-
-    // Case 4: Embedded __NEXT_DATA__ JSON in HTML (legacy site)
-    var nextDataMatch = responseText.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
-    if (nextDataMatch && nextDataMatch[1]) {
-        try {
-            var nextObj = JSON.parse(nextDataMatch[1]);
-            var props = nextObj.props || {};
-            var pageProps = props.pageProps || {};
-            var usageObj = pageProps.usage || pageProps.data || pageProps;
-            return parseUsageResponse(usageObj);
-        } catch (e) {}
-    }
-
-    // Case 5: Legacy SolidJS store state inlined on the authenticated Go page
-    var solidModel = parseSolidUsageStore(responseText);
-    if (solidModel) {
-        return solidModel;
-    }
-
-    // Case 6: Regex pattern extraction for usagePercent values embedded in the page text
-    var usagePercentMatch = responseText.match(/usagePercent[^\d]*(\d+)/i);
-    if (usagePercentMatch) {
-        var windowPct = parseInt(usagePercentMatch[1], 10);
-        return {
-            isMock: false,
-            planName: "OpenCode Go Usage Tracker",
-            billingPeriod: "Current Cycle",
-            usagePercent: windowPct,
-            resetSeconds: {},
-            hourly: [],
-            weekly: [{ label: "Usage", value: windowPct, maxValue: 100 }],
-            monthly: [],
-            lastRefreshed: new Date().toLocaleTimeString()
-        };
     }
 
     throw new Error("Could not parse usage metrics. Server returned an unexpected response.");
@@ -552,29 +468,6 @@ function parseUsageResponse(data) {
         monthly: data.monthly || [],
         lastRefreshed: new Date().toLocaleTimeString()
     };
-}
-
-// Generates formatted CSV content from usage data model
-function generateCSV(data) {
-    if (!data) return "";
-    var lines = [];
-    lines.push("Category,Label,Used,MaxLimit,Percentage");
-
-    var weekly = data.weekly || [];
-    for (var i = 0; i < weekly.length; i++) {
-        var w = weekly[i];
-        var pct = calculatePercentage(w.value, w.maxValue);
-        lines.push("Weekly," + w.label + "," + w.value + "," + w.maxValue + "," + pct + "%");
-    }
-
-    var monthly = data.monthly || [];
-    for (var m = 0; m < monthly.length; m++) {
-        var mo = monthly[m];
-        var pctMo = calculatePercentage(mo.value, mo.maxValue);
-        lines.push("Monthly," + mo.label + "," + mo.value + "," + mo.maxValue + "," + pctMo + "%");
-    }
-
-    return lines.join("\n");
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
