@@ -46,7 +46,7 @@ A unified Linux desktop companion and command-line utility for tracking your **O
 - 📈 **24-Hour Usage Trend Chart (KDE & GNOME)**: A trend sparkline under the bars with a dashed alert-level guide line, fed by local history samples you can switch off from settings.
 - 🚀 **Burn-Rate Pace Estimates (KDE & GNOME)**: Every window shows where it lands at reset — `↗ ~84%` when you're on pace, `⚠ ~112%` when the limit arrives first.
 - 🔕 **Per-Window Alerts (GNOME)**: Silence quota notifications for Rolling, Weekly, or Monthly individually, keeping only the windows you care about.
-- 🏷️ **Dynamic Panel Tray Badge**: Real-time headline usage percentage badge directly in your desktop top bar or taskbar.
+- 🏷️ **Dynamic Panel & Tray Badge**: Real-time usage badge on the panel, and the same widget can be hosted in the **KDE system tray** with an icon + percentage badge, scroll-to-cycle windows, middle-click refresh, and a tooltip listing all three windows with their reset countdowns.
 - 🎨 **12 Developer Theme Presets (KDE)**: Catppuccin Mocha (default), Breeze Dark, Nord, Dracula, Solarized, Gruvbox, Tokyo Night, One Dark, plus 4 light themes with full color pickers.
 - 💻 **Global CLI Utility (`opencode-usage`)**: Terminal client with formatted tables, JSON mode (`--json`), CSV export (`--export`), and interactive setup wizard (`--interactive` / `-i`).
 - 📦 **Open Source**: Full source, issue tracker, and releases on [GitHub](https://github.com/Mayanktaker/OpencodeGo-KDE-GNOME) — linked with icons right from the widget's About page.
@@ -81,6 +81,16 @@ This automatically:
 3. Purges QML caches and restarts `plasmashell`
 4. Links `opencode-usage` CLI to `~/.local/bin/`
 5. Installs Bash tab completions
+
+#### Put it in the system tray (Plasma 6)
+
+The widget ships with the metadata Plasma needs for tray hosting, so it works as a tray icon like the GNOME extension does:
+
+1. Right-click the **system tray** → **Configure System Tray…** → **Entries**
+2. Find **OpenCode Go Usage Tracker** and set it to **Always shown** (or **Shown when relevant**)
+3. Optionally remove it from the panel — or keep it in both places
+
+In the tray the icon carries a small percentage badge. **Scroll** over it to cycle Weekly → 5-hour → Monthly → Highest → icon-only, **middle-click** to refresh, **left-click** for the usage card, and **right-click** for *Refresh now* / *Open OpenCode Console* plus the usual Plasma menu. Hovering shows a tooltip with all three windows and their reset countdowns. Everything is configurable from the widget's **Tray** settings tab.
 
 ---
 

@@ -1,6 +1,17 @@
 <!-- © Mayanktaker Computers & Web Development | https://mayanktaker.com -->
 # Changelog — OpenCode Go Usage Tracker
 
+## v2.11.0
+
+**What's new**
+- **Your KDE widget can now live in the system tray, just like the GNOME indicator.** Add it from the tray's own settings and the OpenCode logo with your usage percentage sits among your tray icons — and it can stay on the panel at the same time.
+- **The tray badge shows the window you care about.** Choose Weekly (default), the 5-hour window, Monthly, the highest of the three, or icon-only, from the new Tray settings tab. You can also just scroll over the icon to switch, and your choice is remembered.
+- **Hovering explains everything.** The tooltip lists all three windows with how long until each one resets — and turns into a clear warning when the console can't be reached or your session expired.
+- **Quick actions one right-click away.** "Refresh now" and "Open OpenCode Console" sit in the widget's and the tray icon's right-click menu; a middle-click on the icon refreshes immediately, and a left-click still opens the usage card.
+
+**Bug fixes**
+- The panel badge no longer shows a placeholder percentage before the first successful fetch — it stays hidden until real figures arrive.
+
 ## v2.10.0
 
 **What's new**

@@ -2,6 +2,7 @@
 // 24-hour usage trend chart drawn on a Canvas, with a dashed threshold guide line
 
 import QtQuick
+import QtQuick.Layouts
 import org.kde.plasma.plasmoid 2.0
 import org.kde.plasma.components 3.0 as PlasmaComponents
 import org.kde.kirigami as Kirigami

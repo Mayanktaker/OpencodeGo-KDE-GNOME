@@ -25,13 +25,36 @@ PlasmoidItem {
     property int lastAlertedPercent: 0
     // Local history store (trend chart + burn-rate chips), persisted in the config
     property var historyStore: ({ ws: "", samples: [] })
+    // Badge window shared by the panel pill, the tray badge and the tooltip
+    readonly property string trayMetric: Plasmoid.configuration.trayMetric || "weekly"
 
-    // Compact representation component for panel tray placement
+    // Hover tooltip served by both the panel and the system tray (windows + reset countdowns)
+    Plasmoid.toolTipMainText: Api.trayTooltipMain(usageData, trayMetric, errorMessage)
+    Plasmoid.toolTipSubText: Api.trayTooltipSub(usageData, trayMetric, errorMessage)
+
+    // Compact representation for panel and system tray placement
     compactRepresentation: Component {
         CompactRepresentation {
-            usagePercent: root.usagePercent
+            usageData: root.usageData
+            errorMessage: root.errorMessage
+            isLoading: root.isLoading
+            onRequestRefresh: root.refreshData()
         }
     }
+
+    // Right-click entries shared by the panel widget and the tray icon
+    Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            text: i18n("Refresh now")
+            icon.name: "view-refresh"
+            onTriggered: root.refreshData()
+        },
+        PlasmaCore.Action {
+            text: i18n("Open OpenCode Console")
+            icon.name: "internet-web-browser"
+            onTriggered: Qt.openUrlExternally(Api.consoleUrl(Plasmoid.configuration.workspaceId || ""))
+        }
+    ]
 
     // Full representation component for expanded desktop popup view
     fullRepresentation: Component {

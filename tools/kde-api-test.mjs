@@ -94,5 +94,44 @@ const settled = ctx.historyAppend(flooded, WS, data({ h: 9, w: 9, m: 9 }), (ctx.
 eq(settled.samples.length, ctx.HISTORY_MAX_SAMPLES, 'series capped at the maximum sample count');
 ok(JSON.stringify(settled).length < 40000, 'capped store stays a small config blob');
 
+// --- tray badge helpers (panel pill + square tray cell) ---
+const parsed = {
+    isMock: false,
+    usagePercent: 40,
+    planName: 'OpenCode Go Usage Tracker',
+    resetSeconds: { hourly: 3600, weekly: 3 * 86400, monthly: 20 * 86400 },
+    hourly: [{ value: 50, maxValue: 100 }],
+    weekly: [{ value: 40, maxValue: 100 }],
+    monthly: [{ value: 20, maxValue: 100 }],
+};
+eq(ctx.trayMetricValue(parsed, 'weekly'), 40, 'weekly badge follows the headline percent');
+eq(ctx.trayMetricValue(parsed, 'hourly'), 50, 'rolling badge reads the 5h window');
+eq(ctx.trayMetricValue(parsed, 'monthly'), 20, 'monthly badge reads the month window');
+eq(ctx.trayMetricValue(parsed, 'all'), 50, 'all picks the highest window');
+eq(ctx.trayMetricValue(null, 'weekly'), null, 'no payload yields no percentage');
+eq(ctx.trayBadgeText(parsed, 'weekly', false), '40%', 'panel badge keeps the percent sign');
+eq(ctx.trayBadgeText(parsed, 'weekly', true), '40', 'tray cell drops the percent sign');
+eq(ctx.trayBadgeText(parsed, 'all', false), '5h 50% · W 40% · M 20%', 'panel all-mode shows the legend');
+eq(ctx.trayBadgeText(parsed, 'all', true), '50', 'tray all-mode falls back to one number');
+eq(ctx.trayBadgeText(parsed, 'none', false), '', 'none hides the badge');
+eq(ctx.trayBadgeText(null, 'weekly', false), '', 'no payload renders no badge');
+eq(ctx.nextTrayMetric('weekly', 1), 'hourly', 'scroll forward moves to the rolling window');
+eq(ctx.nextTrayMetric('weekly', -1), 'none', 'scroll back moves to the hidden badge');
+eq(ctx.nextTrayMetric('none', 1), 'weekly', 'scrolling wraps back to weekly');
+eq(ctx.nextTrayMetric('bogus', 1), 'hourly', 'unknown mode starts from weekly');
+
+// --- tray tooltip lines ---
+ok(ctx.trayTooltipMain(parsed, 'weekly', '').indexOf('Weekly 40%') !== -1, 'tooltip headline names the window');
+eq(ctx.trayTooltipMain(null, 'weekly', 'Session expired'), 'OpenCode Go — connection problem', 'error headline stays short');
+ok(ctx.trayTooltipSub(parsed, 'weekly', '').indexOf('resets in 3d') !== -1, 'tooltip lists reset countdowns');
+ok(ctx.trayTooltipSub(parsed, 'weekly', 'Session expired').indexOf('Session expired') === 0, 'error leads the tooltip body');
+ok(ctx.trayTooltipSub({ ...parsed, isMock: true }, 'weekly', '').indexOf('Demo Mode') !== -1, 'demo data is called out');
+eq(ctx.trayTooltipSub(null, 'weekly', ''), '', 'no payload leaves the body empty');
+
+// --- console URL used by the context menu entry ---
+eq(ctx.consoleUrl('wrk_01KE20AQRQ9QR7N15TWGJBE2V9'), 'https://opencode.ai/console/wrk_01KE20AQRQ9QR7N15TWGJBE2V9/go', 'workspace builds the Go page');
+eq(ctx.consoleUrl('https://opencode.ai/console/wrk_abc/go'), 'https://opencode.ai/console/wrk_abc/go', 'pasted URL still resolves to the Go page');
+eq(ctx.consoleUrl(''), 'https://opencode.ai/console', 'no workspace opens the bare console');
+
 if (failures > 0) { console.error(`${failures} kde api test(s) failed`); process.exit(1); }
 console.log('All kde api tests passed');

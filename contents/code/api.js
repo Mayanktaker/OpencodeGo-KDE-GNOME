@@ -690,3 +690,85 @@ function historyPaceText(pace) {
     var projected = Math.max(0, Math.round(pace.projectedPct));
     return projected >= 100 ? "⚠ ~" + projected + "%" : "↗ ~" + projected + "%";
 }
+
+// Panel/tray badge windows in scroll-cycle order (mirrors the GNOME extension, plus "none")
+var TRAY_METRICS = ["weekly", "hourly", "monthly", "all", "none"];
+
+// Human label for one tray metric window
+function trayMetricLabel(metric) {
+    if (metric === "hourly") return "Rolling (5h)";
+    if (metric === "monthly") return "Monthly";
+    if (metric === "all") return "Highest";
+    if (metric === "none") return "Usage";
+    return "Weekly";
+}
+
+// Percentage for one tray metric window; null when there is no payload to read
+function trayMetricValue(data, metric) {
+    if (!data) return null;
+    var hourly = (data.hourly && data.hourly.length) ? data.hourly[0] : null;
+    var weekly = (data.weekly && data.weekly.length) ? data.weekly[0] : null;
+    var monthly = (data.monthly && data.monthly.length) ? data.monthly[0] : null;
+    var hPct = hourly ? calculatePercentage(hourly.value || 0, hourly.maxValue || 100) : 0;
+    // The parsed headline stays authoritative for the weekly window
+    var wPct = (data.usagePercent !== undefined && data.usagePercent !== null)
+        ? Math.round(Number(data.usagePercent) || 0)
+        : (weekly ? calculatePercentage(weekly.value || 0, weekly.maxValue || 100) : 0);
+    var mPct = monthly ? calculatePercentage(monthly.value || 0, monthly.maxValue || 100) : 0;
+    if (metric === "hourly") return hPct;
+    if (metric === "monthly") return mPct;
+    if (metric === "all") return Math.max(hPct, wPct, mPct);
+    return wPct;
+}
+
+// Badge text for a tray metric; compact (the square tray cell) drops units and the legend
+function trayBadgeText(data, metric, compact) {
+    if (!data || metric === "none") return "";
+    var pct = trayMetricValue(data, metric);
+    if (pct === null) return "";
+    if (metric !== "all") return compact ? String(pct) : pct + "%";
+    // Only the panel has room for the per-window legend the GNOME indicator shows
+    if (compact) return String(pct);
+    return "5h " + trayMetricValue(data, "hourly") + "% · W " +
+        trayMetricValue(data, "weekly") + "% · M " + trayMetricValue(data, "monthly") + "%";
+}
+
+// Tooltip headline for the panel/tray icon — short enough for one line
+function trayTooltipMain(data, metric, errorMessage) {
+    if (errorMessage && !data) return "OpenCode Go — connection problem";
+    if (!data) return "OpenCode Go Usage";
+    if (metric === "none") return "OpenCode Go — " + (data.planName || "Usage");
+    return "OpenCode Go — " + trayMetricLabel(metric) + " " + trayMetricValue(data, metric) + "%";
+}
+
+// Tooltip detail block: every window with its reset countdown, plus the current error
+function trayTooltipSub(data, metric, errorMessage) {
+    var lines = [];
+    if (errorMessage) lines.push(errorMessage);
+    if (!data) return lines.join("\n");
+    var windows = ["hourly", "weekly", "monthly"];
+    for (var i = 0; i < windows.length; i++) {
+        var id = windows[i];
+        var hasData = (data[id] && data[id].length) || (id === "weekly" && data.usagePercent !== undefined);
+        if (!hasData) continue;
+        var reset = (data.resetSeconds && data.resetSeconds[id]) ? formatResetCompact(data.resetSeconds[id]) : "";
+        lines.push(trayMetricLabel(id) + " " + trayMetricValue(data, id) + "%" +
+            (reset ? " — resets in " + reset : ""));
+    }
+    if (data.isMock) lines.push("Demo Mode — add your workspace ID and auth cookie in Settings");
+    return lines.join("\n");
+}
+
+// Workspace Go page on the console, or the bare console when no workspace is configured
+function consoleUrl(workspaceId) {
+    var ws = extractWorkspaceId(workspaceId);
+    return ws ? "https://opencode.ai/console/" + ws + "/go" : "https://opencode.ai/console";
+}
+
+// Next badge window after a scroll step (+1 forward, -1 backward), wrapping around
+function nextTrayMetric(metric, step) {
+    var idx = TRAY_METRICS.indexOf(String(metric || "weekly"));
+    if (idx === -1) idx = 0;
+    var dir = Number(step) < 0 ? -1 : 1;
+    return TRAY_METRICS[(idx + dir + TRAY_METRICS.length) % TRAY_METRICS.length];
+}

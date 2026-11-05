@@ -99,4 +99,20 @@
             <default>#f38ba8</default>
         </entry>
     </group>
+
+    <!-- Tray settings group for the system tray icon badge and its interactions -->
+    <group name="Tray">
+        <entry name="trayMetric" type="String">
+            <!-- Badge window shown on the panel/tray icon: weekly, hourly, monthly, all, none -->
+            <default>weekly</default>
+        </entry>
+        <entry name="trayShowBadge" type="Bool">
+            <!-- Toggle the percentage badge next to/on top of the tray icon -->
+            <default>true</default>
+        </entry>
+        <entry name="trayHoverOpen" type="Bool">
+            <!-- Toggle opening the usage card when the pointer rests on the icon -->
+            <default>false</default>
+        </entry>
+    </group>
 </kcfg>
