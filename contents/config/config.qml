@@ -19,6 +19,13 @@ ConfigModel {
         source: "configAppearance.qml"
     }
 
+    // Tray tab for system tray hosting, badge metric, and hover behavior
+    ConfigCategory {
+        name: i18n("System Tray")
+        icon: "preferences-system"
+        source: "configTray.qml"
+    }
+
     // Credits & Support tab displaying developer info, website, and PayPal donation link
     ConfigCategory {
         name: i18n("Credits & Support")
