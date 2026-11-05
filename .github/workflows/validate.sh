@@ -10,6 +10,9 @@ node --check contents/code/api.js
 echo "Running KDE api checks..."
 node tools/kde-api-test.mjs
 
+echo "Running CLI contract checks..."
+python3 tools/cli-contract-test.py
+
 echo "Checking version sync..."
 bash tools/version.sh check
 

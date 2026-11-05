@@ -1,0 +1,114 @@
+{
+  "_comment": "Shared API contract fixture. Consumed by tools/kde-api-test.mjs (QML api.js via vm), gnome-extension/tests/api-parity-test.js (GJS api.js), and tools/cli-contract-test.py (bin/opencode-usage). Any change to cookie normalization, workspace-id extraction, meter percentages, curl-output parsing, or the console go/status shape MUST keep all three implementations passing this file.",
+
+  "cookieCases": [
+    { "input": "", "expected": "" },
+    { "input": "   ", "expected": "" },
+    { "input": "st_abcdefghijklmnop1234", "expected": "__Host-console_session=st_abcdefghijklmnop1234" },
+    { "input": "auth=Fe26.2**sealedtokenvalue", "expected": "auth=Fe26.2**sealedtokenvalue" },
+    { "input": "__Host-console_session=st_abc123def456", "expected": "__Host-console_session=st_abc123def456" },
+    { "input": "Fe26.2**baresealvalue", "expected": "auth=Fe26.2**baresealvalue" },
+    { "input": "\"st_quotedtokenvalue123\"", "expected": "__Host-console_session=st_quotedtokenvalue123" },
+    { "input": "other=1; __Host-console_session=st_fullheader123", "expected": "other=1; __Host-console_session=st_fullheader123" },
+    { "input": "dG9rZW4=withpadding", "expected": "__Host-console_session=dG9rZW4=withpadding" },
+    { "input": "'; rm -rf /; echo '", "expected": "__Host-console_session=; rm -rf /; echo" }
+  ],
+
+  "workspaceCases": [
+    { "input": "", "expected": "" },
+    { "input": "wrk_ABC123def", "expected": "wrk_ABC123def" },
+    { "input": "org_XYZ-789_abc", "expected": "org_XYZ-789_abc" },
+    { "input": "https://opencode.ai/console/wrk_ABC123def/go", "expected": "wrk_ABC123def" },
+    { "input": "see org_XYZ-789 in the console", "expected": "org_XYZ-789" },
+    { "input": "not-a-workspace", "expected": "not-a-workspace" }
+  ],
+
+  "percentCases": [
+    { "used": "0", "limit": "0", "expected": 0 },
+    { "used": "250000000", "limit": "1000000000", "expected": 25 },
+    { "used": "800000000", "limit": "2000000000", "expected": 40 },
+    { "used": "3000000000", "limit": "10000000000", "expected": 30 },
+    { "used": "1", "limit": "3", "expected": 33 },
+    { "used": "2000000000", "limit": "1000000000", "expected": 100 },
+    { "used": "400000000n", "limit": "2000000000n", "expected": 20 }
+  ],
+
+  "consolePayload": {
+    "access": {
+      "startsAt": "2026-01-01T00:00:00Z",
+      "endsAt": "2099-01-01T00:00:00Z",
+      "meters": {
+        "fiveHour": { "usedMicroCents": "250000000", "limitMicroCents": "1000000000", "resetsAt": "2099-01-01T01:00:00Z" },
+        "week": { "usedMicroCents": "800000000", "limitMicroCents": "2000000000", "resetsAt": "2099-01-08T00:00:00Z" },
+        "month": { "usedMicroCents": "3000000000", "limitMicroCents": "10000000000", "resetsAt": "2099-02-01T00:00:00Z" }
+      }
+    }
+  },
+  "consolePayloadExpected": { "usagePercent": 40, "hourly": 25, "weekly": 40, "monthly": 30 },
+
+  "curlParseCases": [
+    {
+      "name": "route moved (404)",
+      "stdout": "HTTPSTATUS:404",
+      "stderr": "",
+      "exitCode": 0,
+      "expect": { "hasError": false, "hasData": false, "httpStatus": 404 }
+    },
+    {
+      "name": "transient server error (500 tag)",
+      "stdout": "{\"_tag\":\"InternalServerError\"}HTTPSTATUS:500",
+      "stderr": "",
+      "exitCode": 0,
+      "expect": { "hasError": true, "hasData": false, "httpStatus": 500, "errorContains": "temporarily unavailable" }
+    },
+    {
+      "name": "unauthorized tag (401)",
+      "stdout": "{\"_tag\":\"Unauthorized\"}HTTPSTATUS:401",
+      "stderr": "",
+      "exitCode": 0,
+      "expect": { "hasError": true, "hasData": false, "httpStatus": 401, "errorContains": "invalid or expired" }
+    },
+    {
+      "name": "forbidden tag (403)",
+      "stdout": "{\"_tag\":\"Forbidden\"}HTTPSTATUS:403",
+      "stderr": "",
+      "exitCode": 0,
+      "expect": { "hasError": true, "hasData": false, "httpStatus": 403, "errorContains": "denied access" }
+    },
+    {
+      "name": "bad request tag (400)",
+      "stdout": "{\"_tag\":\"BadRequest\"}HTTPSTATUS:400",
+      "stderr": "",
+      "exitCode": 0,
+      "expect": { "hasError": true, "hasData": false, "httpStatus": 400 }
+    },
+    {
+      "name": "no subscription (access null)",
+      "stdout": "{\"access\":null}HTTPSTATUS:200",
+      "stderr": "",
+      "exitCode": 0,
+      "expect": { "hasError": true, "hasData": false, "httpStatus": 200, "errorContains": "no active OpenCode Go subscription" }
+    },
+    {
+      "name": "curl timeout (exit 28)",
+      "stdout": "",
+      "stderr": "",
+      "exitCode": 28,
+      "expect": { "hasError": true, "hasData": false, "httpStatus": 0, "errorContains": "timed out" }
+    },
+    {
+      "name": "empty body",
+      "stdout": "HTTPSTATUS:200",
+      "stderr": "",
+      "exitCode": 0,
+      "expect": { "hasError": true, "hasData": false, "httpStatus": 200, "errorContains": "empty response" }
+    },
+    {
+      "name": "openauth login page",
+      "stdout": "<html><title>OpenAuth</title><body>login</body></html>HTTPSTATUS:200",
+      "stderr": "",
+      "exitCode": 0,
+      "expect": { "hasError": true, "hasData": false, "httpStatus": 200, "errorContains": "invalid or expired" }
+    }
+  ]
+}

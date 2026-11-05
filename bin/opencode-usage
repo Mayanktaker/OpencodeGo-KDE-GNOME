@@ -49,6 +49,16 @@ _SERVER_UNAVAILABLE_REASON = "Console API temporarily unavailable (HTTP 5xx) —
 _COOKIE_INVALID_REASON = "auth cookie value is truncated or too short — copy the __Host-console_session cookie value from opencode.ai"
 # Workspace/org ids are validated by the console as `org_...` or `wrk_...`
 _WORKSPACE_ID_RE = re.compile(r"^(org_|wrk_)")
+# Extracts a wrk_/org_ identifier from a pasted console URL or bare string (JS parity: extractWorkspaceId)
+_WORKSPACE_ID_EXTRACT_RE = re.compile(r"\b((?:wrk|org)_[A-Za-z0-9_-]+)\b")
+
+# Returns the bare workspace id, pulling it out of a pasted URL when present
+def extract_workspace_id(raw):
+    text = (raw or "").strip()
+    if not text:
+        return ""
+    match = _WORKSPACE_ID_EXTRACT_RE.search(text)
+    return match.group(1) if match else text
 # Markers that identify an OpenAuth login page returned instead of JSON
 _OPENAUTH_MARKERS = ("<title>OpenAuth</title>", "openauth.js.org", "/github/authorize", "/google/authorize")
 
@@ -180,7 +190,7 @@ def format_reset(sec):
         return f"{round(sec / 3600)}h"
     return f"{round(sec / 86400)}d"
 
-# Coerces string or numeric money fields (BigInt serialized as string) into int
+# Coerces string or numeric money fields (BigInt serialized as string, optional 'n' suffix) into int
 def to_int(value):
     if isinstance(value, bool) or value is None:
         return 0
@@ -189,8 +199,12 @@ def to_int(value):
     if isinstance(value, float):
         return int(value)
     if isinstance(value, str):
+        # Strip a single trailing 'n' the way the JS toMicroCents does
+        text = value.strip()
+        if text.endswith("n"):
+            text = text[:-1]
         try:
-            return int(float(value.strip()))
+            return int(float(text))
         except (TypeError, ValueError):
             return 0
     return 0
@@ -243,6 +257,7 @@ def _from_epoch(value):
 def error_model(reason):
     return {
         "isMock": True,
+        "error": reason,
         "planName": f"OpenCode Go ({reason})",
         "billingPeriod": "N/A",
         "usagePercent": 0,
@@ -366,7 +381,7 @@ def fetch_usage(workspace_id, auth_cookie):
     if not workspace_id or not auth_cookie:
         return get_mock_data()
 
-    workspace_id = workspace_id.strip()
+    workspace_id = extract_workspace_id(workspace_id)
     if not _WORKSPACE_ID_RE.match(workspace_id):
         return error_model("workspace ID must start with wrk_ or org_")
 
@@ -448,7 +463,7 @@ def run_interactive_setup():
     print("\033[1m⚙️  OpenCode Go Interactive Credential Setup\033[0m")
     print("\033[1;36m===========================================\033[0m")
     print("1. Workspace ID (starts with wrk_ or org_ from opencode.ai/console URL)")
-    ws = input("Enter Workspace ID: ").strip()
+    ws = extract_workspace_id(input("Enter Workspace ID: ").strip())
     if not _WORKSPACE_ID_RE.match(ws):
         print("\033[1;31m❌ Invalid Workspace ID. Must start with 'wrk_' or 'org_'.\033[0m")
         return
@@ -524,7 +539,7 @@ def main():
     print(f"\033[1m📊 {data.get('planName', 'OpenCode Go')} Usage Tracker\033[0m")
     print("\033[1;36m===========================================\033[0m")
     print(f"Cycle   : {data.get('billingPeriod', 'N/A')}")
-    print(f"Status  : {'Demo Mode' if data.get('isMock') else 'Live API Connected'}")
+    print(f"Status  : {'Error — ' + data['error'] if data.get('error') else ('Demo Mode' if data.get('isMock') else 'Live API Connected')}")
     headline = data.get('usagePercent', 0)
     reset = data.get('resetLabel', '')
     print(f"Quota   : {render_progress_bar(headline)}" + (f"  (resets in {reset})" if reset else ""))

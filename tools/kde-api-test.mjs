@@ -133,5 +133,38 @@ eq(ctx.consoleUrl('wrk_01KE20AQRQ9QR7N15TWGJBE2V9'), 'https://opencode.ai/consol
 eq(ctx.consoleUrl('https://opencode.ai/console/wrk_abc/go'), 'https://opencode.ai/console/wrk_abc/go', 'pasted URL still resolves to the Go page');
 eq(ctx.consoleUrl(''), 'https://opencode.ai/console', 'no workspace opens the bare console');
 
+// --- shared contract fixture (tools/api-contract.json) ---
+// The same vectors are asserted against gnome-extension/api.js and bin/opencode-usage
+const contract = JSON.parse(fs.readFileSync(path.join(root, 'tools/api-contract.json'), 'utf8'));
+
+for (const c of contract.cookieCases) {
+    eq(ctx.buildCookieHeader(c.input), c.expected, `cookie normalize: ${JSON.stringify(c.input)}`);
+}
+for (const c of contract.workspaceCases) {
+    eq(ctx.extractWorkspaceId(c.input), c.expected, `workspace extract: ${JSON.stringify(c.input)}`);
+}
+for (const c of contract.percentCases) {
+    eq(ctx.meterPercent(ctx.toMicroCents(c.used), ctx.toMicroCents(c.limit)), c.expected,
+        `meter percent: ${c.used}/${c.limit}`);
+}
+// Full console payload through the real parser, then per-window percentages
+const live = ctx.parseAnyResponse(JSON.stringify(contract.consolePayload));
+const exp = contract.consolePayloadExpected;
+eq(live.isMock, false, 'console payload parses as live data');
+eq(live.usagePercent, exp.usagePercent, 'headline follows the weekly window');
+eq(live.hourly[0].value, exp.hourly, 'fiveHour meter percent');
+eq(live.weekly[0].value, exp.weekly, 'week meter percent');
+eq(live.monthly[0].value, exp.monthly, 'month meter percent');
+ok(live.hourly[0].usedFormatted.indexOf('$') === 0, 'micro-cents formatted as currency');
+// curl stdout/stderr/exitCode -> {error, data, httpStatus}
+for (const c of contract.curlParseCases) {
+    const r = ctx.parseCurlOutput(c.stdout, c.stderr, c.exitCode);
+    const label = `curl parse (${c.name})`;
+    eq(Boolean(r.error), c.expect.hasError, `${label}: error presence`);
+    eq(Boolean(r.data), c.expect.hasData, `${label}: data presence`);
+    eq(r.httpStatus, c.expect.httpStatus, `${label}: httpStatus`);
+    if (c.expect.errorContains) ok(String(r.error).indexOf(c.expect.errorContains) !== -1, `${label}: error text`);
+}
+
 if (failures > 0) { console.error(`${failures} kde api test(s) failed`); process.exit(1); }
 console.log('All kde api tests passed');
