@@ -231,6 +231,25 @@ export function buildCurlCommand(workspaceId, authCookie, routeIndex) {
     return parts.join(" ");
 }
 
+// argv form of the same request for Gio.Subprocess — no shell, no quoting,
+// so the credential can never be reinterpreted by a shell parser
+export function buildCurlArgv(workspaceId, authCookie, routeIndex) {
+    const ws = extractWorkspaceId(workspaceId);
+    const cookie = buildCookieHeader(authCookie);
+    const url = buildStatusUrl(ws, routeIndex);
+    return [
+        "curl", "-sSL", "--max-time", "15",
+        "-H", "Cookie: " + cookie,
+        "-H", "User-Agent: " + USER_AGENT,
+        "-H", "Accept: application/json",
+        // x-org-id is the console's own workspace selector header
+        "-H", "x-org-id: " + ws,
+        "-H", "Referer: https://opencode.ai/console/" + ws + "/go",
+        "-w", HTTP_STATUS_MARKER + "%{http_code}",
+        url
+    ];
+}
+
 // Splits curl's -w status marker off the captured stdout into a body and an HTTP status code
 export function splitHttpStatus(stdout) {
     const raw = String(stdout || "");

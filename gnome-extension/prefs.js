@@ -384,7 +384,7 @@ export default class OpenCodeGoPrefs {
 
     // Executes one test curl attempt, retrying transient 5xx responses and walking routes on 404
     _attemptTestRoute(ws, cookie, routeIdx, attemptIdx, button, row) {
-        const proc = Gio.Subprocess.new(['sh', '-c', Api.buildCurlCommand(ws, cookie, routeIdx)],
+        const proc = Gio.Subprocess.new(Api.buildCurlArgv(ws, cookie, routeIdx),
             Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
         proc.communicate_utf8_async(null, null, (obj, res) => {
             let stdout = '', stderr = '', exitStatus = 0;

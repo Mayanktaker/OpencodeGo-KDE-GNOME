@@ -280,11 +280,11 @@ class OpenCodeGoIndicator extends PanelMenu.Button {
 
     // Fires curl for the current candidate route asynchronously so the shell never blocks on the network
     _attemptRoute(ws, cookie) {
-        const cmd = Api.buildCurlCommand(ws, cookie, this._route);
+        const argv = Api.buildCurlArgv(ws, cookie, this._route);
         let proc;
         try {
-            // curl command is a shell string (api.js source of truth), so run it through sh -c
-            proc = Gio.Subprocess.new(['sh', '-c', cmd], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
+            // argv form: the credential reaches curl without any shell parsing
+            proc = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
         } catch (e) {
             this._finish({ status: 'error', data: null, error: 'Network unreachable. Please check your internet connection.' });
             return;
