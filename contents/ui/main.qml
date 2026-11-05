@@ -32,9 +32,11 @@ PlasmoidItem {
     // Guards the programmatic config clear that follows a successful keyring migration
     property bool authCookieSyncing: false
 
-    // Hover tooltip served by both the panel and the system tray (windows + reset countdowns)
-    Plasmoid.toolTipMainText: Api.trayTooltipMain(usageData, trayMetric, errorMessage)
-    Plasmoid.toolTipSubText: Api.trayTooltipSub(usageData, trayMetric, errorMessage)
+    // Hover tooltip served by both the panel and the system tray (windows + reset countdowns).
+    // These are PlasmoidItem properties — assigning them via the Plasmoid.* attached
+    // object fails at load time because Plasma::Applet has no such members.
+    toolTipMainText: Api.trayTooltipMain(usageData, trayMetric, errorMessage)
+    toolTipSubText: Api.trayTooltipSub(usageData, trayMetric, errorMessage)
 
     // Compact representation for panel and system tray placement
     compactRepresentation: Component {
