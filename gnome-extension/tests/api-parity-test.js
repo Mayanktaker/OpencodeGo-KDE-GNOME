@@ -22,6 +22,9 @@ for (const c of contract.cookieCases) {
 for (const c of contract.workspaceCases) {
     eq(Api.extractWorkspaceId(c.input), c.expected, `workspace extract: ${JSON.stringify(c.input)}`);
 }
+for (const c of contract.authErrorCases) {
+    eq(Api.isAuthError(c.input), c.expected, `auth error detect: ${JSON.stringify(c.input)}`);
+}
 for (const c of contract.percentCases) {
     eq(Api.meterPercent(Api.toMicroCents(c.used), Api.toMicroCents(c.limit)), c.expected,
         `meter percent: ${c.used}/${c.limit}`);

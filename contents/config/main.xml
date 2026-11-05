@@ -30,6 +30,18 @@
             <!-- Quota usage percentage threshold that triggers notification (e.g. 80%) -->
             <default>80</default>
         </entry>
+        <entry name="notifyRolling" type="Bool">
+            <!-- Allow the 5-hour Rolling window to raise quota alerts -->
+            <default>true</default>
+        </entry>
+        <entry name="notifyWeekly" type="Bool">
+            <!-- Allow the Weekly window to raise quota alerts -->
+            <default>true</default>
+        </entry>
+        <entry name="notifyMonthly" type="Bool">
+            <!-- Allow the Monthly window to raise quota alerts -->
+            <default>true</default>
+        </entry>
         <entry name="enableSound" type="Bool">
             <!-- Toggle audible sound chime on quota threshold notification -->
             <default>false</default>

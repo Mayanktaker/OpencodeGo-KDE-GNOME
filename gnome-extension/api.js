@@ -71,6 +71,16 @@ export function isTransientError(err) {
         msg.indexOf("Retrying on the next refresh") !== -1;
 }
 
+// True when the error is an authentication/session problem worth a desktop alert.
+// Matches only the auth messages this module authors — never generic substrings.
+export function isAuthError(message) {
+    const msg = String(message || "");
+    return msg.indexOf("Auth Cookie") === 0 ||
+        msg.indexOf("'auth' cookie") !== -1 ||
+        msg.indexOf("invalid or expired") !== -1 ||
+        msg.indexOf("session expired") !== -1;
+}
+
 // Generates realistic mock usage data when no workspace credentials are provided
 export function getMockData() {
     const hourlyData = [];

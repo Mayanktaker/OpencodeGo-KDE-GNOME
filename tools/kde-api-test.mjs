@@ -143,6 +143,9 @@ for (const c of contract.cookieCases) {
 for (const c of contract.workspaceCases) {
     eq(ctx.extractWorkspaceId(c.input), c.expected, `workspace extract: ${JSON.stringify(c.input)}`);
 }
+for (const c of contract.authErrorCases) {
+    eq(ctx.isAuthError(c.input), c.expected, `auth error detect: ${JSON.stringify(c.input)}`);
+}
 for (const c of contract.percentCases) {
     eq(ctx.meterPercent(ctx.toMicroCents(c.used), ctx.toMicroCents(c.limit)), c.expected,
         `meter percent: ${c.used}/${c.limit}`);

@@ -97,10 +97,9 @@ PlasmoidItem {
                         usagePercent = 0;
                     }
                 }
-                // Send desktop notification if auth cookie has expired or is invalid
+                // Send desktop notification on auth/session errors (matched by isAuthError, not substrings)
                 var notifyEnabled = Plasmoid.configuration.enableNotifications !== false;
-                var errLower = String(err || "").toLowerCase();
-                if (notifyEnabled && (errLower.indexOf("cookie") !== -1 || errLower.indexOf("auth") !== -1 || errLower.indexOf("session") !== -1)) {
+                if (notifyEnabled && Api.isAuthError(err)) {
                     if (typeof Plasmoid.showNotification === "function") {
                         Plasmoid.showNotification("OpenCode Auth Alert", err, "dialog-warning");
                     }
@@ -124,22 +123,54 @@ PlasmoidItem {
                     }
                 }
 
-                // Send native desktop notification when usage threshold is exceeded
-                var notifyEnabled = Plasmoid.configuration.enableNotifications !== false;
-                var threshold = Plasmoid.configuration.notificationThreshold || 80;
-                
-                if (notifyEnabled && usagePercent >= threshold && lastAlertedPercent < threshold) {
-                    lastAlertedPercent = usagePercent;
-                    var title = "OpenCode Go Quota Warning";
-                    var msg = "Subscription usage has reached " + usagePercent + "% (threshold: " + threshold + "%).";
-                    if (typeof Plasmoid.showNotification === "function") {
-                        Plasmoid.showNotification(title, msg, "dialog-warning");
-                    } else if (typeof root.showPassiveNotification === "function") {
-                        root.showPassiveNotification(msg, "short", "dialog-warning");
+                // Per-window quota alerts with per-meter silencing (parity with the GNOME extension);
+                // mock data never alerts and a silenced window neither fires nor re-arms the watermark
+                var quotaNotifyEnabled = Plasmoid.configuration.enableNotifications !== false;
+                if (quotaNotifyEnabled && !data.isMock) {
+                    var threshold = Plasmoid.configuration.notificationThreshold || 80;
+                    var hBar = (data.hourly && data.hourly.length) ? data.hourly[0] : null;
+                    var wBar = (data.weekly && data.weekly.length) ? data.weekly[0] : null;
+                    var mBar = (data.monthly && data.monthly.length) ? data.monthly[0] : null;
+                    var hPct = hBar ? Math.round(Number(hBar.value) || 0) : 0;
+                    var wPct = (data.usagePercent !== undefined && data.usagePercent !== null)
+                        ? Math.round(Number(data.usagePercent) || 0)
+                        : (wBar ? Math.round(Number(wBar.value) || 0) : 0);
+                    var mPct = mBar ? Math.round(Number(mBar.value) || 0) : 0;
+                    var meters = [
+                        { name: "Rolling", pct: hPct, on: Plasmoid.configuration.notifyRolling !== false },
+                        { name: "Weekly", pct: wPct, on: Plasmoid.configuration.notifyWeekly !== false },
+                        { name: "Monthly", pct: mPct, on: Plasmoid.configuration.notifyMonthly !== false }
+                    ];
+                    var activeMeters = [];
+                    var maxPct = 0;
+                    var crossed = [];
+                    for (var mi = 0; mi < meters.length; mi++) {
+                        if (!meters[mi].on) continue;
+                        activeMeters.push(meters[mi]);
+                        if (meters[mi].pct > maxPct) maxPct = meters[mi].pct;
+                        if (meters[mi].pct >= threshold) crossed.push(meters[mi].name + ": " + meters[mi].pct + "%");
                     }
-                    console.warn(title + ": " + msg);
-                } else if (usagePercent < threshold) {
-                    lastAlertedPercent = 0;
+                    if (activeMeters.length) {
+                        if (maxPct >= threshold && lastAlertedPercent < threshold) {
+                            lastAlertedPercent = maxPct;
+                            var quotaMsg = "High usage detected (" + crossed.join(", ") + "). Open the console to top up your limit.";
+                            if (typeof Plasmoid.showNotification === "function") {
+                                Plasmoid.showNotification("OpenCode Go Quota Warning", quotaMsg, "dialog-warning");
+                            } else if (typeof root.showPassiveNotification === "function") {
+                                root.showPassiveNotification(quotaMsg, "short", "dialog-warning");
+                            }
+                            console.warn("OpenCode Go Quota Warning: " + quotaMsg);
+                        } else if (maxPct >= 95 && lastAlertedPercent < 95) {
+                            lastAlertedPercent = 95;
+                            var criticalMsg = "Usage capacity has reached " + maxPct + "%. Check OpenCode Go console.";
+                            if (typeof Plasmoid.showNotification === "function") {
+                                Plasmoid.showNotification("OpenCode Go Quota Critical", criticalMsg, "dialog-warning");
+                            }
+                            console.warn("OpenCode Go Quota Critical: " + criticalMsg);
+                        } else if (maxPct < threshold) {
+                            lastAlertedPercent = 0;
+                        }
+                    }
                 }
             }
         });

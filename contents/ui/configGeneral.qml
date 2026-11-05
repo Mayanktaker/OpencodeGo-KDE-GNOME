@@ -52,6 +52,9 @@ Item {
     property alias cfg_enableSound: enableSoundCheckBox.checked
     property alias cfg_enableHistory: enableHistoryCheckBox.checked
     property alias cfg_notificationThreshold: thresholdSpinBox.value
+    property alias cfg_notifyRolling: notifyRollingCheckBox.checked
+    property alias cfg_notifyWeekly: notifyWeeklyCheckBox.checked
+    property alias cfg_notifyMonthly: notifyMonthlyCheckBox.checked
     property alias cfg_showBarIcons: showBarIconsCheckBox.checked
 
     Kirigami.FormLayout {
@@ -182,6 +185,26 @@ Item {
 
             QQC2.Label {
                 text: i18n("% of plan quota")
+            }
+        }
+
+        // Per-window alert toggles — a silenced window never raises (or re-arms) the quota alert
+        RowLayout {
+            Kirigami.FormData.label: i18n("Alert Windows:")
+            visible: enableNotifyCheckBox.checked
+            spacing: 12
+
+            QQC2.CheckBox {
+                id: notifyRollingCheckBox
+                text: i18n("Rolling (5h)")
+            }
+            QQC2.CheckBox {
+                id: notifyWeeklyCheckBox
+                text: i18n("Weekly")
+            }
+            QQC2.CheckBox {
+                id: notifyMonthlyCheckBox
+                text: i18n("Monthly")
             }
         }
 

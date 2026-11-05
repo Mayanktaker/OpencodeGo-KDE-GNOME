@@ -46,6 +46,20 @@
   },
   "consolePayloadExpected": { "usagePercent": 40, "hourly": 25, "weekly": 40, "monthly": 30 },
 
+  "authErrorCases": [
+    { "input": "Auth Cookie is invalid or expired. Please update Auth Cookie in settings.", "expected": true },
+    { "input": "Auth Cookie looks incomplete. Copy the whole '__Host-console_session' cookie value.", "expected": true },
+    { "input": "Auth Cookie is truncated (...). Double-click the cell in DevTools.", "expected": true },
+    { "input": "You pasted the 'auth' cookie (Fe26...). OpenCode Console requires the '__Host-console_session' cookie.", "expected": true },
+    { "input": "session expired or unauthorized (HTTP 401) — copy a fresh cookie", "expected": true },
+    { "input": "Console API denied access (403). If this keeps happening, check for a widget update.", "expected": false },
+    { "input": "OpenCode Console is temporarily unavailable (HTTP 500). Retrying on the next refresh.", "expected": false },
+    { "input": "Request timed out. Server did not respond within 15s.", "expected": false },
+    { "input": "Network unreachable. Please check your internet connection.", "expected": false },
+    { "input": "Workspace ID must start with 'wrk_' (or 'org_').", "expected": false },
+    { "input": "", "expected": false }
+  ],
+
   "curlParseCases": [
     {
       "name": "route moved (404)",
