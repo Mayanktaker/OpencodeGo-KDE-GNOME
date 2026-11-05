@@ -675,3 +675,28 @@ function nextTrayMetric(metric, step) {
     var dir = Number(step) < 0 ? -1 : 1;
     return TRAY_METRICS[(idx + dir + TRAY_METRICS.length) % TRAY_METRICS.length];
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// System keyring (secret-tool / org.freedesktop.secrets — ksecretd on Plasma,
+// gnome-keyring on GNOME). The session cookie lives here instead of the plasmoid
+// config; config.authCookie remains only as a migrate-then-clear legacy fallback.
+
+// Keyring attribute pair identifying this app's items
+var KEYRING_SERVICE = "opencodego-usage";
+
+// secret-tool lookup for the workspace's stored session cookie (stdout = secret)
+function keyringLookupCommand(ws) {
+    return "secret-tool lookup service " + KEYRING_SERVICE + " workspace " + shellQuote(extractWorkspaceId(ws));
+}
+
+// secret-tool store; the cookie travels on stdin via printf so it is shell-quoted once
+function keyringStoreCommand(ws, cookie) {
+    return "printf %s " + shellQuote(cookie) + " | secret-tool store --label " +
+        shellQuote("OpenCode Go session") + " service " + KEYRING_SERVICE +
+        " workspace " + shellQuote(extractWorkspaceId(ws));
+}
+
+// secret-tool clear for the workspace's stored session cookie
+function keyringClearCommand(ws) {
+    return "secret-tool clear service " + KEYRING_SERVICE + " workspace " + shellQuote(extractWorkspaceId(ws));
+}

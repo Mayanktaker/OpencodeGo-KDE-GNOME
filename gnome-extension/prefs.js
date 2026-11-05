@@ -6,6 +6,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 import * as Api from './api.js';
+import * as Keyring from './keyring.js';
 import { getSettings } from './settings.js';
 import { VERSION } from './version.js';
 
@@ -71,10 +72,12 @@ export default class OpenCodeGoPrefs {
         });
         credentials.add(wsRow);
 
-        // Session cookie entry with password reveal so the token is not left readable
+        // Session cookie entry with password reveal so the token is not left readable.
+        // The value migrates to the system keyring on apply; gsettings keeps only a fallback.
         const cookieRow = new Adw.PasswordEntryRow({ title: 'Session Cookie (__Host-console_session, NOT "auth")' });
         settings.bind('auth-cookie', cookieRow, 'text', Gio.SettingsBindFlags.DEFAULT);
         credentials.add(cookieRow);
+        this._cookieRow = cookieRow;
 
         // Expandable browser guide explaining how to retrieve __Host-console_session
         const guideRow = new Adw.ExpanderRow({
@@ -288,7 +291,7 @@ export default class OpenCodeGoPrefs {
 
         const storageRow = new Adw.ActionRow({
             title: 'Local Storage Only',
-            subtitle: 'Workspace ID and session tokens remain on this device inside your personal dconf settings.',
+            subtitle: 'Workspace ID stays in dconf settings; the session token is kept in your system keyring (Secret Service), not in plain settings.',
         });
         storageRow.add_prefix(new Gtk.Image({ icon_name: 'dialog-password-symbolic' }));
         privacyGroup.add(storageRow);
@@ -312,9 +315,11 @@ export default class OpenCodeGoPrefs {
             css_classes: ['destructive-action'],
         });
         clearButton.connect('clicked', () => {
+            const ws = Api.extractWorkspaceId(settings.get_string('workspace-id'));
             settings.set_string('workspace-id', '');
             settings.set_string('auth-cookie', '');
-            clearRow.subtitle = '<span color="#2dd4bf">Credentials cleared from local settings</span>';
+            if (ws) Keyring.clearCookie(ws);
+            clearRow.subtitle = '<span color="#2dd4bf">Credentials cleared from local settings and keyring</span>';
         });
         clearRow.add_suffix(clearButton);
         clearRow.activatable_widget = clearButton;
@@ -357,9 +362,13 @@ export default class OpenCodeGoPrefs {
     }
 
     // Runs a console request (with 404 route-walk and 5xx retry) and reports the outcome on the row's subtitle
-    _testConnection(settings, button, row) {
+    async _testConnection(settings, button, row) {
         const ws = Api.extractWorkspaceId(settings.get_string('workspace-id'));
-        const cookie = settings.get_string('auth-cookie');
+        // The typed value wins; once migrated, gconf is empty and the keyring holds the token
+        let cookie = (this._cookieRow && this._cookieRow.text) || settings.get_string('auth-cookie');
+        if (!String(cookie || '').trim() && ws) {
+            cookie = await Keyring.lookupCookie(ws);
+        }
 
         // Reuse api.js validation so the message matches what the panel would show
         const problem = Api.checkWorkspaceIdError(ws) || Api.checkCookieError(cookie);

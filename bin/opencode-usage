@@ -93,6 +93,39 @@ def load_kde_config():
         pass
     return ws_id, cookie
 
+# Keyring attribute pair shared with the KDE/GNOME front-ends (secret-tool / org.freedesktop.secrets)
+_KEYRING_SERVICE = "opencodego-usage"
+_KEYRING_ATTR = "workspace"
+
+# Reads the session cookie for a workspace from the system keyring; "" when absent/unavailable
+def keyring_lookup(workspace_id):
+    ws = extract_workspace_id(workspace_id)
+    if not ws:
+        return ""
+    try:
+        res = subprocess.run(
+            ["secret-tool", "lookup", "service", _KEYRING_SERVICE, _KEYRING_ATTR, ws],
+            capture_output=True, text=True, timeout=5,
+        )
+        return res.stdout.strip() if res.returncode == 0 else ""
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return ""
+
+# Writes the session cookie for a workspace into the system keyring; True on success
+def keyring_store(workspace_id, cookie):
+    ws = extract_workspace_id(workspace_id)
+    if not ws or not cookie:
+        return False
+    try:
+        res = subprocess.run(
+            ["secret-tool", "store", "--label", "OpenCode Go session",
+             "service", _KEYRING_SERVICE, _KEYRING_ATTR, ws],
+            input=cookie, capture_output=True, text=True, timeout=5,
+        )
+        return res.returncode == 0
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return False
+
 # Reads settings from GNOME extension gsettings if available
 def load_gnome_config():
     try:
@@ -490,11 +523,16 @@ def run_interactive_setup():
     pct = data.get("usagePercent", 0)
     print(f"\033[1;32m✅ Connection verified successfully! Active usage: {pct}%\033[0m")
 
-    # Save to GNOME extension settings if schema is present
+    # Save to GNOME extension settings if schema is present; the cookie itself
+    # goes to the system keyring so no plaintext token sits in dconf
     try:
         subprocess.run(["gsettings", "set", "org.gnome.shell.extensions.opencodego-usage", "workspace-id", ws], check=True, capture_output=True)
-        subprocess.run(["gsettings", "set", "org.gnome.shell.extensions.opencodego-usage", "auth-cookie", cookie], check=True, capture_output=True)
-        print("✅ Saved to GNOME Shell extension settings.")
+        if keyring_store(ws, cookie):
+            subprocess.run(["gsettings", "set", "org.gnome.shell.extensions.opencodego-usage", "auth-cookie", ""], check=True, capture_output=True)
+            print("✅ Session cookie stored in the system keyring.")
+        else:
+            subprocess.run(["gsettings", "set", "org.gnome.shell.extensions.opencodego-usage", "auth-cookie", cookie], check=True, capture_output=True)
+            print("✅ Saved to GNOME Shell extension settings (keyring unavailable — stored in settings).")
     except Exception:
         pass
     print("\033[1;32m✅ Setup complete! Reload or reopen your widget/extension to see live usage.\033[0m")
@@ -519,6 +557,10 @@ def main():
         ws_id = args.workspace_id
     if args.cookie:
         cookie = args.cookie
+
+    # The system keyring is the primary cookie store; configs are the legacy fallback
+    if not cookie and ws_id:
+        cookie = keyring_lookup(ws_id)
 
     if args.demo:
         data = get_mock_data()

@@ -22,15 +22,40 @@ Item {
     property string activeCookie: ""
     property var activeCallback: null
 
+    // Generic one-shot command runner: callback(stdout, stderr, exitCode)
+    function exec(cmd, callback) {
+        // Stash the callback keyed by command so onNewData can route the result back to the caller
+        var p = fetcher.pending;
+        p[cmd] = callback;
+        fetcher.pending = p;
+        // Ask the executable engine to run the command once
+        dataSource.connectSource(cmd);
+    }
+
     // Runs curl for the currently selected candidate console route
     function attemptRoute() {
         var cmd = Api.buildCurlCommand(fetcher.activeWorkspaceId, fetcher.activeCookie, fetcher.activeRoute);
-        // Stash the callback keyed by command so onNewData can route the result back to the caller
-        var p = fetcher.pending;
-        p[cmd] = fetcher.activeCallback;
-        fetcher.pending = p;
-        // Ask the executable engine to run curl once
-        dataSource.connectSource(cmd);
+        fetcher.exec(cmd, function(stdout, stderr, exitCode) {
+            var result = Api.parseCurlOutput(stdout, stderr, exitCode);
+            // An unanswered candidate route means the console API moved — walk to the next path
+            if (!result.error && !result.data && result.httpStatus === 404) {
+                if (fetcher.activeRoute + 1 < Api.consoleRouteCount()) {
+                    fetcher.activeRoute = fetcher.activeRoute + 1;
+                    fetcher.routeAttempt = 0;
+                    fetcher.attemptRoute();
+                    return;
+                }
+                fetcher.activeCallback(Api.noRouteError(), null);
+                return;
+            }
+            // The console API returns sporadic 5xx, so a transient failure is retried in place
+            if (result.httpStatus >= 500 && fetcher.routeAttempt + 1 < Api.maxAttemptsPerRoute()) {
+                fetcher.routeAttempt = fetcher.routeAttempt + 1;
+                fetcher.attemptRoute();
+                return;
+            }
+            fetcher.activeCallback(result.error, result.data);
+        });
     }
 
     // One-shot fetch; callback(errString, dataModel) mirrors the legacy api.js signature
@@ -70,7 +95,7 @@ Item {
         // Qt6: signal handlers are functions with explicit parameters (deprecated implicit injection)
         onNewData: function(sourceName, data) {
             var cb = fetcher.pending[sourceName];
-            // Always release the source so repeated refreshes re-run curl cleanly
+            // Always release the source so repeated refreshes re-run cleanly
             dataSource.disconnectSource(sourceName);
             if (!cb) return;
             var p = fetcher.pending;
@@ -79,25 +104,7 @@ Item {
             var stdout = (data["stdout"] || "").toString();
             var stderr = (data["stderr"] || "").toString();
             var exitCode = data["exit code"] !== undefined ? data["exit code"] : 0;
-            var result = Api.parseCurlOutput(stdout, stderr, exitCode);
-            // An unanswered candidate route means the console API moved — walk to the next path
-            if (!result.error && !result.data && result.httpStatus === 404) {
-                if (fetcher.activeRoute + 1 < Api.consoleRouteCount()) {
-                    fetcher.activeRoute = fetcher.activeRoute + 1;
-                    fetcher.routeAttempt = 0;
-                    fetcher.attemptRoute();
-                    return;
-                }
-                cb(Api.noRouteError(), null);
-                return;
-            }
-            // The console API returns sporadic 5xx, so a transient failure is retried in place
-            if (result.httpStatus >= 500 && fetcher.routeAttempt + 1 < Api.maxAttemptsPerRoute()) {
-                fetcher.routeAttempt = fetcher.routeAttempt + 1;
-                fetcher.attemptRoute();
-                return;
-            }
-            cb(result.error, result.data);
+            cb(stdout, stderr, exitCode);
         }
     }
 }

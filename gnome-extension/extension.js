@@ -17,6 +17,7 @@ import * as Api from './api.js';
 import * as Settings from './settings.js';
 import * as Popup from './popup.js';
 import * as History from './history.js';
+import * as Keyring from './keyring.js';
 
 // Decodes GLib's waitpid-encoded spawn status to the child exit code (gjs lacks the WEXITSTATUS macro)
 const exitCodeOf = status => (status & 0xff00) >> 8;
@@ -449,7 +450,8 @@ export default class OpenCodeGoExtension extends Extension {
         // Settings reader bound onto the indicator so refresh() always sees current values
         this._applySettings = () => {
             this._indicator._workspaceId = Settings.getWorkspaceId(this._settings);
-            this._indicator._authCookie = Settings.getAuthCookie(this._settings);
+            this._indicator._gsettingsCookie = Settings.getAuthCookie(this._settings);
+            this._indicator._authCookie = this._indicator._gsettingsCookie;
             this._indicator._refreshSeconds = Settings.getRefreshSeconds(this._settings);
             this._indicator._showBadge = Settings.getShowPanelBadge(this._settings);
             this._indicator._warnPercent = Settings.getWarnPercent(this._settings);
@@ -469,7 +471,7 @@ export default class OpenCodeGoExtension extends Extension {
 
         // Boot the popup with last-session figures before the first network poll completes
         this._indicator.loadHistory();
-        this._unsub = Settings.connectChanged(this._settings, Settings.WATCHED_KEYS, () => {
+        this._unsub = Settings.connectChanged(this._settings, Settings.WATCHED_KEYS, (key) => {
             this._applySettings();
             // Drop any in-flight request so new credentials take effect on the next poll
             this._indicator.cancelRequest();
@@ -478,7 +480,9 @@ export default class OpenCodeGoExtension extends Extension {
             // The badge can be toggled without re-fetching, so repaint straight away
             this._indicator._updateBadge();
             this._indicator._setState(this._indicator._state);
-            this._indicator.refresh();
+            // A freshly pasted cookie goes to the keyring first; anything else re-resolves
+            if (key === Settings.KEY_COOKIE) this._migrateCookie().then(() => this._indicator.refresh());
+            else this._indicator.refresh();
         });
 
         // Register keyboard shortcut to toggle popup menu
@@ -507,7 +511,41 @@ export default class OpenCodeGoExtension extends Extension {
             }
         }).catch(() => {});
 
-        this._indicator.refresh();
+        // Resolve the session cookie (keyring first, gsettings legacy fallback) before first fetch
+        this._resolveCookie().then(() => this._indicator.refresh());
+    }
+
+    // Resolves the effective session cookie: system keyring first; a legacy
+    // gsettings value is migrated into the keyring and its plaintext copy cleared
+    async _resolveCookie() {
+        const ws = Api.extractWorkspaceId(this._indicator?._workspaceId);
+        if (!ws) { if (this._indicator) this._indicator._authCookie = ''; return; }
+        const stored = await Keyring.lookupCookie(ws);
+        if (stored) { this._indicator._authCookie = stored; return; }
+        const legacy = this._indicator?._gsettingsCookie || '';
+        if (!legacy.trim()) { this._indicator._authCookie = ''; return; }
+        const ok = await Keyring.storeCookie(ws, legacy);
+        if (ok) {
+            try { this._settings.set_string(Settings.KEY_COOKIE, ''); } catch (_) {}
+        }
+        // Keyring write failed (no daemon/binary): keep using the config value as fallback
+        this._indicator._authCookie = legacy;
+    }
+
+    // Handles an auth-cookie settings write: push the fresh value to the keyring,
+    // clear the gsettings copy on success, then re-resolve for the cleared case
+    async _migrateCookie() {
+        const ws = Api.extractWorkspaceId(this._indicator?._workspaceId);
+        const fresh = this._indicator?._gsettingsCookie || '';
+        if (fresh.trim() && ws) {
+            const ok = await Keyring.storeCookie(ws, fresh);
+            if (ok) {
+                try { this._settings.set_string(Settings.KEY_COOKIE, ''); } catch (_) {}
+            }
+            this._indicator._authCookie = fresh;
+            return;
+        }
+        await this._resolveCookie();
     }
 
     // Called on disable/logout: tear down everything this extension created

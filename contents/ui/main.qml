@@ -27,6 +27,10 @@ PlasmoidItem {
     property var historyStore: ({ ws: "", samples: [] })
     // Badge window shared by the panel pill, the tray badge and the tooltip
     readonly property string trayMetric: Plasmoid.configuration.trayMetric || "weekly"
+    // Effective session cookie resolved from the system keyring (config.authCookie is only a legacy fallback)
+    property string sessionCookie: ""
+    // Guards the programmatic config clear that follows a successful keyring migration
+    property bool authCookieSyncing: false
 
     // Hover tooltip served by both the panel and the system tray (windows + reset countdowns)
     Plasmoid.toolTipMainText: Api.trayTooltipMain(usageData, trayMetric, errorMessage)
@@ -74,13 +78,45 @@ PlasmoidItem {
         historyStore = Api.historyFromConfig(Plasmoid.configuration.usageHistory || "", wsId);
     }
 
+    // Resolves the effective session cookie: keyring first, then migrate a legacy
+    // config value into the keyring and clear the plaintext copy. onDone runs after.
+    function resolveSessionCookie(onDone) {
+        var ws = Api.extractWorkspaceId(Plasmoid.configuration.workspaceId || "");
+        if (!ws) {
+            sessionCookie = "";
+            if (onDone) onDone();
+            return;
+        }
+        usageFetcher.exec(Api.keyringLookupCommand(ws), function(stdout) {
+            var secret = String(stdout || "").trim();
+            if (secret) {
+                sessionCookie = secret;
+                if (onDone) onDone();
+                return;
+            }
+            var legacy = String(Plasmoid.configuration.authCookie || "").trim();
+            if (!legacy) {
+                sessionCookie = "";
+                if (onDone) onDone();
+                return;
+            }
+            usageFetcher.exec(Api.keyringStoreCommand(ws, legacy), function() {
+                sessionCookie = legacy;
+                authCookieSyncing = true;
+                Plasmoid.configuration.authCookie = "";
+                authCookieSyncing = false;
+                if (onDone) onDone();
+            });
+        });
+    }
+
     // Function to execute async usage data refresh from OpenCode API
     function refreshData() {
         isLoading = true;
         errorMessage = "";
         
         var wsId = Plasmoid.configuration.workspaceId || "";
-        var cookie = Plasmoid.configuration.authCookie || "";
+        var cookie = sessionCookie;
 
         usageFetcher.fetch(wsId, cookie, function(err, data) {
             isLoading = false;
@@ -188,7 +224,7 @@ PlasmoidItem {
     // Component initialization trigger
     Component.onCompleted: {
         root.loadHistory();
-        root.refreshData();
+        root.resolveSessionCookie(root.refreshData);
     }
 
     // Connections listening for configuration updates from settings dialog
@@ -198,12 +234,26 @@ PlasmoidItem {
         // Handler for workspaceId configuration change
         function onWorkspaceIdChanged() {
             root.loadHistory();
-            root.refreshData();
+            root.resolveSessionCookie(root.refreshData);
         }
 
-        // Handler for authCookie configuration change
+        // Handler for authCookie configuration change: a fresh pasted value is pushed
+        // to the keyring first, then the plaintext config copy is cleared
         function onAuthCookieChanged() {
-            root.refreshData();
+            if (root.authCookieSyncing) return;
+            var legacy = String(Plasmoid.configuration.authCookie || "").trim();
+            var ws = Api.extractWorkspaceId(Plasmoid.configuration.workspaceId || "");
+            if (legacy && ws) {
+                usageFetcher.exec(Api.keyringStoreCommand(ws, legacy), function() {
+                    root.sessionCookie = legacy;
+                    root.authCookieSyncing = true;
+                    Plasmoid.configuration.authCookie = "";
+                    root.authCookieSyncing = false;
+                    root.refreshData();
+                });
+                return;
+            }
+            root.resolveSessionCookie(root.refreshData);
         }
 
         // Handler for refreshInterval configuration change

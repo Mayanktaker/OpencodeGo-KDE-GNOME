@@ -20,11 +20,29 @@ Item {
     property string testResultText: ""
     property bool testSucceeded: false
 
-    // Sends a live request with the current settings to validate workspace ID and cookie
+    // Sends a live request with the current settings to validate workspace ID and cookie.
+    // Falls back to the system keyring when the config field was migrated and cleared.
     function testConnection() {
+        var ws = workspaceIdField.text;
+        var cookie = authCookieField.text;
+        var extracted = Api.extractWorkspaceId(ws);
+        if (!String(cookie || "").trim() && extracted) {
+            configGeneralRoot.testingConnection = true;
+            configGeneralRoot.testResultText = "";
+            usageFetcher.exec(Api.keyringLookupCommand(extracted), function(stdout) {
+                configGeneralRoot.testingConnection = false;
+                configGeneralRoot.runFetch(ws, String(stdout || "").trim());
+            });
+            return;
+        }
+        configGeneralRoot.runFetch(ws, cookie);
+    }
+
+    // Runs the fetch + result reporting for testConnection once the cookie is known
+    function runFetch(ws, cookie) {
         configGeneralRoot.testingConnection = true;
         configGeneralRoot.testResultText = "";
-        usageFetcher.fetch(workspaceIdField.text, authCookieField.text, function(err, data) {
+        usageFetcher.fetch(ws, cookie, function(err, data) {
             configGeneralRoot.testingConnection = false;
             if (err) {
                 configGeneralRoot.testSucceeded = false;
@@ -220,7 +238,7 @@ Item {
             Layout.fillWidth: true
             type: Kirigami.Information
             visible: true
-            text: i18n("To configure the widget:\n1. Open your workspace in the OpenCode Console (opencode.ai/console/wrk_.../go) and sign in.\n2. Copy the Workspace ID from the URL — it starts with 'wrk_' (e.g. wrk_01KE20AQRQ9QR7N15TWGJBE2V9).\n3. Press F12 -> Application (or Storage) -> Cookies -> opencode.ai -> copy the entire '__Host-console_session' cookie value (a short token, about 39 characters).\n4. Paste both values above, then click Test Connection.\n5. Leave the fields empty to return to Demo Mode.")
+            text: i18n("To configure the widget:\n1. Open your workspace in the OpenCode Console (opencode.ai/console/wrk_.../go) and sign in.\n2. Copy the Workspace ID from the URL — it starts with 'wrk_' (e.g. wrk_01KE20AQRQ9QR7N15TWGJBE2V9).\n3. Press F12 -> Application (or Storage) -> Cookies -> opencode.ai -> copy the entire '__Host-console_session' cookie value (a short token, about 39 characters).\n4. Paste both values above, then click Test Connection. The session cookie is stored in your system keyring (KWallet/Secret Service), not in the widget config.\n5. Leave the fields empty to return to Demo Mode.")
         }
     }
 }
