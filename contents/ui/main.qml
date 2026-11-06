@@ -102,11 +102,15 @@ PlasmoidItem {
                 if (onDone) onDone();
                 return;
             }
-            usageFetcher.exec(Api.keyringStoreCommand(ws, legacy), function() {
-                sessionCookie = legacy;
-                authCookieSyncing = true;
-                Plasmoid.configuration.authCookie = "";
-                authCookieSyncing = false;
+            usageFetcher.exec(Api.keyringStoreCommand(ws, legacy), function(stdout, stderr, exitCode) {
+                if (exitCode === 0) {
+                    sessionCookie = legacy;
+                    authCookieSyncing = true;
+                    Plasmoid.configuration.authCookie = "";
+                    authCookieSyncing = false;
+                } else {
+                    sessionCookie = legacy;
+                }
                 if (onDone) onDone();
             });
         });
