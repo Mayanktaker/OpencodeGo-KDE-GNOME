@@ -10,7 +10,7 @@
     <!-- General settings group for API authentication and polling -->
     <group name="General">
         <entry name="workspaceId" type="String">
-            <!-- Workspace (org) identifier from the console URL, e.g. wrk_01KE20AQRQ9QR7N15TWGJBE2V9 -->
+            <!-- Workspace (org) identifier from the console URL, e.g. wrk_01EXAMPLE0000000000000000 -->
             <default></default>
         </entry>
         <entry name="authCookie" type="String">
@@ -105,6 +105,14 @@
         <entry name="accentColor" type="String">
             <!-- Accent highlight and badge color -->
             <default>#f38ba8</default>
+        </entry>
+        <entry name="warnPercent" type="Int">
+            <!-- Usage percentage threshold for warning amber highlights (default: 75%) -->
+            <default>75</default>
+        </entry>
+        <entry name="criticalPercent" type="Int">
+            <!-- Usage percentage threshold for critical red highlights (default: 90%) -->
+            <default>90</default>
         </entry>
     </group>
 

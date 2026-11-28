@@ -4,8 +4,9 @@
 
 set -euo pipefail
 
-echo "Checking api.js syntax..."
+echo "Checking JS syntax..."
 node --check contents/code/api.js
+node --check contents/code/ThemePresets.js
 
 echo "Running KDE api checks..."
 node tools/kde-api-test.mjs

@@ -129,7 +129,7 @@ ok(ctx.trayTooltipSub({ ...parsed, isMock: true }, 'weekly', '').indexOf('Demo M
 eq(ctx.trayTooltipSub(null, 'weekly', ''), '', 'no payload leaves the body empty');
 
 // --- console URL used by the context menu entry ---
-eq(ctx.consoleUrl('wrk_01KE20AQRQ9QR7N15TWGJBE2V9'), 'https://opencode.ai/console/wrk_01KE20AQRQ9QR7N15TWGJBE2V9/go', 'workspace builds the Go page');
+eq(ctx.consoleUrl('wrk_01EXAMPLE0000000000000000'), 'https://opencode.ai/console/wrk_01EXAMPLE0000000000000000/go', 'workspace builds the Go page');
 eq(ctx.consoleUrl('https://opencode.ai/console/wrk_abc/go'), 'https://opencode.ai/console/wrk_abc/go', 'pasted URL still resolves to the Go page');
 eq(ctx.consoleUrl(''), 'https://opencode.ai/console', 'no workspace opens the bare console');
 
@@ -168,6 +168,20 @@ for (const c of contract.curlParseCases) {
     eq(r.httpStatus, c.expect.httpStatus, `${label}: httpStatus`);
     if (c.expect.errorContains) ok(String(r.error).indexOf(c.expect.errorContains) !== -1, `${label}: error text`);
 }
+
+// historySnapshotData, formatUsageSummary, and statusBadgeMeta
+eq(ctx.historySnapshotData(null, 'wrk_1'), null, 'snapshot null on empty store');
+const snapStore = ctx.historyAppend({ ws: 'wrk_1', samples: [] }, 'wrk_1', live, 1700000000000);
+eq(ctx.historySnapshotData(snapStore, 'wrk_other'), null, 'snapshot null on workspace mismatch');
+const snap = ctx.historySnapshotData(snapStore, 'wrk_1');
+ok(snap !== null && snap.isStale === true && snap.isMock === false, 'snapshot builds stale live-shaped payload');
+eq(snap.usagePercent, live.usagePercent, 'snapshot preserves weekly percentage');
+ok(ctx.formatUsageSummary(live).indexOf('Weekly:') !== -1, 'summary formats weekly window');
+ok(ctx.formatUsageSummary(snap).indexOf('Stale') !== -1, 'summary marks stale snapshot');
+eq(ctx.statusBadgeMeta(null, '').label, 'LOADING', 'status badge loading');
+eq(ctx.statusBadgeMeta(live, '').label, 'LIVE', 'status badge live');
+eq(ctx.statusBadgeMeta(snap, '').label, 'STALE', 'status badge stale');
+eq(ctx.statusBadgeMeta(live, 'Auth Cookie is invalid or expired.').label, 'AUTH ERROR', 'status badge auth error');
 
 if (failures > 0) { console.error(`${failures} kde api test(s) failed`); process.exit(1); }
 console.log('All kde api tests passed');

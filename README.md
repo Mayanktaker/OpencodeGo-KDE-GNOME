@@ -154,7 +154,7 @@ kpackagetool6 -t Plasma/Applet -i com.mayanktaker.opencodego-usage-v*.plasmoid
 ## 🔑 How to Get Your Workspace ID & Auth Cookie
 
 1. Open the OpenCode Console Go page: `https://opencode.ai/console/wrk_XXXXXXXX/go` (sign in if prompted). Use the console — `/usage` is a separate cost dashboard, not the Go usage page.
-2. Copy the workspace ID from the browser URL bar (it starts with `wrk_`, e.g. `wrk_01KE20AQRQ9QR7N15TWGJBE2V9`; `org_...` ids work too). It is sent in the `x-org-id` header on every request.
+2. Copy the workspace ID from the browser URL bar (it starts with `wrk_`, e.g. `wrk_01EXAMPLE0000000000000000`; `org_...` ids work too). It is sent in the `x-org-id` header on every request.
 3. Press `F12` → **Application** → **Cookies** → `opencode.ai`.
 4. Copy the **`__Host-console_session`** cookie value (a short opaque token, ~39 characters, e.g. `st_...`) — **not** `auth`. The old iron-session `auth=Fe26.2**` cookie no longer authenticates the console.
 5. Right-click the widget → **Configure** → paste **Workspace ID** and the cookie value.
@@ -180,7 +180,7 @@ opencode-usage --export /tmp/usage.csv
 opencode-usage --demo
 
 # Custom credentials
-opencode-usage -w "wrk_01KE20AQRQ9QR7N15TWGJBE2V9" -c "__Host-console_session=st_..."
+opencode-usage -w "wrk_01EXAMPLE0000000000000000" -c "__Host-console_session=st_..."
 ```
 
 ---

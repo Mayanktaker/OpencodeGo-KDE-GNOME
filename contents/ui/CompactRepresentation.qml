@@ -7,6 +7,7 @@ import org.kde.plasma.plasmoid 2.0
 import org.kde.plasma.components 3.0 as PlasmaComponents
 import org.kde.kirigami as Kirigami
 import "../code/api.js" as Api
+import "../code/ThemePresets.js" as ThemePresets
 
 Item {
     id: compactRoot
@@ -43,16 +44,20 @@ Item {
     }
     readonly property bool badgeVisible: showBadge && badgeText !== ""
 
+    // Configurable warning and critical percentage thresholds
+    readonly property int warnPercent: Plasmoid.configuration.warnPercent || 75
+    readonly property int criticalPercent: Plasmoid.configuration.criticalPercent || 90
+
     // Computes dynamic status colour based on percentage threshold
     function getBadgeColor(pct) {
-        if (pct >= 90) return "#ff5555";
-        if (pct >= 75) return "#ffb86c";
+        if (pct >= criticalPercent) return ThemePresets.STATUS_COLORS.critical;
+        if (pct >= warnPercent) return ThemePresets.STATUS_COLORS.warn;
         return Plasmoid.configuration.accentColor || "#f38ba8";
     }
 
     // Colour for the badge, red when the fetch failed with nothing cached
     readonly property color badgeColor: {
-        if (errorMessage !== "" && !usageData) return "#ff5555";
+        if (errorMessage !== "" && !usageData) return ThemePresets.STATUS_COLORS.critical;
         return getBadgeColor(percent);
     }
 
@@ -97,7 +102,7 @@ Item {
                 text: compactRoot.badgeText
                 font.pixelSize: Math.max(7, Math.round(compactRoot.cellSize * 0.38))
                 font.bold: true
-                color: "#11111b"
+                color: ThemePresets.STATUS_COLORS.badgeInk
             }
         }
     }
@@ -139,7 +144,7 @@ Item {
                 text: compactRoot.badgeText
                 font.pixelSize: Kirigami.Units.gridUnit * 0.55
                 font.bold: true
-                color: "#11111b"
+                color: ThemePresets.STATUS_COLORS.badgeInk
             }
         }
     }

@@ -700,3 +700,76 @@ function keyringStoreCommand(ws, cookie) {
 function keyringClearCommand(ws) {
     return "secret-tool clear service " + KEYRING_SERVICE + " workspace " + shellQuote(extractWorkspaceId(ws));
 }
+
+// Rebuilds a stale usageData snapshot from the newest history sample, or null when empty
+function historySnapshotData(store, wsId) {
+    if (!store || store.ws !== wsId || !store.samples || !store.samples.length) return null;
+    var last = store.samples[store.samples.length - 1];
+    if (!last || !last.m) return null;
+    var labels = { hourly: "Rolling", weekly: "Weekly", monthly: "Monthly" };
+    var out = {
+        isMock: false,
+        isStale: true,
+        planName: "OpenCode Go Usage Tracker",
+        billingPeriod: "Restored from last session",
+        usagePercent: 0,
+        resetSeconds: { hourly: 0, weekly: 0, monthly: 0 },
+        hourly: [],
+        weekly: [],
+        monthly: [],
+        lastRefreshed: new Date(last.t).toLocaleTimeString()
+    };
+    var hasAny = false;
+    for (var i = 0; i < HISTORY_METERS.length; i++) {
+        var key = HISTORY_METERS[i];
+        var pair = last.m[key];
+        if (!pair) continue;
+        var used = Number(pair[0]) || 0;
+        var limit = Number(pair[1]) || 0;
+        var pct = limit > 0 ? meterPercent(used, limit) : 0;
+        out[key] = [{
+            label: labels[key],
+            value: pct,
+            maxValue: 100,
+            usedMicroCents: used,
+            limitMicroCents: limit,
+            usedFormatted: formatCurrency(used),
+            limitFormatted: formatCurrency(limit),
+            remainingFormatted: formatCurrency(Math.max(0, limit - used)) + " left"
+        }];
+        hasAny = true;
+    }
+    if (!hasAny) return null;
+    if (out.weekly.length) out.usagePercent = out.weekly[0].value;
+    else if (out.monthly.length) out.usagePercent = out.monthly[0].value;
+    else if (out.hourly.length) out.usagePercent = out.hourly[0].value;
+    return out;
+}
+
+// Formats a single-line clipboard summary of current usage percentages and resets
+function formatUsageSummary(data) {
+    if (!data) return "OpenCode Go Usage: no data";
+    var parts = [];
+    var windows = ["hourly", "weekly", "monthly"];
+    for (var i = 0; i < windows.length; i++) {
+        var id = windows[i];
+        var arr = data[id];
+        if (!arr || !arr.length) continue;
+        var pct = trayMetricValue(data, id);
+        var reset = (data.resetSeconds && data.resetSeconds[id]) ? formatResetCompact(data.resetSeconds[id]) : "";
+        parts.push(trayMetricLabel(id) + ": " + pct + "%" + (reset ? " (resets " + reset + ")" : ""));
+    }
+    if (data.isMock) parts.push("Demo Mode");
+    else if (data.isStale) parts.push("Stale");
+    return "OpenCode Go — " + (parts.length ? parts.join(" · ") : "no meters");
+}
+
+// Derives header status pill label and semantic tone from current state
+function statusBadgeMeta(data, errorMessage) {
+    if (errorMessage && isAuthError(errorMessage)) return { label: "AUTH ERROR", tone: "error" };
+    if (errorMessage && (!data || data.isStale)) return { label: "OFFLINE", tone: "error" };
+    if (data && data.isMock) return { label: "DEMO MODE", tone: "demo" };
+    if (data && data.isStale) return { label: "STALE", tone: "stale" };
+    if (data) return { label: "LIVE", tone: "live" };
+    return { label: "LOADING", tone: "stale" };
+}

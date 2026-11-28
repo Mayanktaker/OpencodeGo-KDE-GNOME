@@ -7,6 +7,8 @@ import QtQuick.Controls as QQC2
 import org.kde.plasma.plasmoid 2.0
 import org.kde.plasma.components 3.0 as PlasmaComponents
 import org.kde.kirigami as Kirigami
+import "../code/api.js" as Api
+import "../code/ThemePresets.js" as ThemePresets
 
 Item {
     id: headerRoot
@@ -18,6 +20,7 @@ Item {
     property bool isMock: false
     property bool isLoading: false
     property var usageData: null
+    property string errorMessage: ""
     property real uiScale: 1.0
     // Corner radius of the parent card so the full-bleed stripe matches the widget's rounded top
     property real cardCornerRadius: Math.round(12 * uiScale)
@@ -28,6 +31,15 @@ Item {
     property color accentColor: Plasmoid.configuration.accentColor || "#f38ba8"
     property color backgroundColor: Plasmoid.configuration.backgroundColor || "#1e1e2e"
     property color headerBackgroundColor: Plasmoid.configuration.headerBackgroundColor || Qt.darker(backgroundColor, 1.25)
+
+    // Status pill metadata and semantic color shared by the header pill
+    readonly property var statusMeta: Api.statusBadgeMeta(headerRoot.usageData, headerRoot.errorMessage)
+    readonly property color statusColor: {
+        if (statusMeta.tone === "error") return ThemePresets.STATUS_COLORS.critical;
+        if (statusMeta.tone === "demo") return ThemePresets.STATUS_COLORS.demo;
+        if (statusMeta.tone === "stale") return ThemePresets.STATUS_COLORS.warn;
+        return ThemePresets.STATUS_COLORS.live;
+    }
 
     implicitHeight: Math.round(46 * uiScale)
     // Collapse to zero height when the title block is hidden in settings
@@ -90,54 +102,89 @@ Item {
             Layout.fillHeight: true
         }
 
-        // Circular refresh button container on top-right, aligned right & centered vertically
+        // Status pill badge
         Rectangle {
-            id: refreshBtnContainer
-            implicitWidth: Math.round(28 * uiScale)
-            implicitHeight: Math.round(28 * uiScale)
-            radius: width / 2
-            color: refreshMouse.containsMouse ? Qt.alpha(headerRoot.accentColor, 0.2) : Qt.alpha(headerRoot.textColor, 0.08)
-            border.color: refreshMouse.containsMouse ? headerRoot.accentColor : Qt.alpha(headerRoot.textColor, 0.18)
+            implicitWidth: statusLabel.implicitWidth + Math.round(10 * uiScale)
+            implicitHeight: Math.round(18 * uiScale)
+            radius: height / 2
+            color: Qt.alpha(headerRoot.statusColor, 0.16)
+            border.color: Qt.alpha(headerRoot.statusColor, 0.5)
             border.width: 1
-            scale: refreshMouse.containsMouse ? 1.08 : 1.0
-            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+            Layout.alignment: Qt.AlignVCenter
 
-            // Smooth scale hover pulse transition animation
-            Behavior on scale {
-                NumberAnimation { duration: 150; easing.type: Easing.OutQuad }
-            }
-
-            // Refresh icon centered inside circle with rotation animation when loading
-            Kirigami.Icon {
-                id: refreshIcon
+            PlasmaComponents.Label {
+                id: statusLabel
                 anchors.centerIn: parent
-                implicitWidth: Math.round(13 * uiScale)
-                implicitHeight: Math.round(13 * uiScale)
-                source: "view-refresh"
-                color: refreshMouse.containsMouse ? headerRoot.accentColor : headerRoot.textColor
+                text: headerRoot.statusMeta.label
+                font.pixelSize: Math.round(Kirigami.Units.gridUnit * 0.42 * uiScale)
+                font.bold: true
+                color: headerRoot.statusColor
+            }
+        }
 
-                // Continuous rotation animation when data fetching is active
-                NumberAnimation on rotation {
-                    running: headerRoot.isLoading
-                    from: 0
-                    to: 360
-                    loops: Animation.Infinite
-                    duration: 900
+        // Action buttons: Open Console, Settings, and Refresh
+        Repeater {
+            model: [
+                { id: "console", icon: "internet-web-browser", tip: i18n("Open OpenCode Console") },
+                { id: "settings", icon: "configure", tip: i18n("Widget Settings") },
+                { id: "refresh", icon: "view-refresh", tip: i18n("Refresh Now") }
+            ]
+
+            Rectangle {
+                id: actionBtn
+                implicitWidth: Math.round(24 * uiScale)
+                implicitHeight: Math.round(24 * uiScale)
+                radius: width / 2
+                color: btnMouse.containsMouse ? Qt.alpha(headerRoot.accentColor, 0.2) : Qt.alpha(headerRoot.textColor, 0.08)
+                border.color: btnMouse.containsMouse ? headerRoot.accentColor : Qt.alpha(headerRoot.textColor, 0.18)
+                border.width: 1
+                scale: btnMouse.containsMouse ? 1.08 : 1.0
+                Layout.alignment: Qt.AlignVCenter
+                Accessible.role: Accessible.Button
+                Accessible.name: modelData.tip
+
+                Behavior on scale {
+                    NumberAnimation { duration: 150; easing.type: Easing.OutQuad }
                 }
-            }
 
-            // Mouse interaction for refresh button
-            MouseArea {
-                id: refreshMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: headerRoot.requestRefresh()
-            }
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    implicitWidth: Math.round(12 * uiScale)
+                    implicitHeight: Math.round(12 * uiScale)
+                    source: modelData.icon
+                    color: btnMouse.containsMouse ? headerRoot.accentColor : headerRoot.textColor
 
-            QQC2.ToolTip.visible: refreshMouse.containsMouse
-            QQC2.ToolTip.delay: 100
-            QQC2.ToolTip.text: i18n("Refresh Now")
+                    // Continuous rotation animation on the refresh icon while fetching
+                    NumberAnimation on rotation {
+                        running: modelData.id === "refresh" && headerRoot.isLoading
+                        from: 0
+                        to: 360
+                        loops: Animation.Infinite
+                        duration: 900
+                    }
+                }
+
+                MouseArea {
+                    id: btnMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (modelData.id === "console") {
+                            Qt.openUrlExternally(Api.consoleUrl(Plasmoid.configuration.workspaceId || ""));
+                        } else if (modelData.id === "settings") {
+                            var cfgAction = Plasmoid.internalAction("configure");
+                            if (cfgAction) cfgAction.trigger();
+                        } else {
+                            headerRoot.requestRefresh();
+                        }
+                    }
+                }
+
+                QQC2.ToolTip.visible: btnMouse.containsMouse
+                QQC2.ToolTip.delay: 100
+                QQC2.ToolTip.text: modelData.tip
+            }
         }
     }
 

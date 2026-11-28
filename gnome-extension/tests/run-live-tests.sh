@@ -24,7 +24,7 @@ DCONF_PATH="/org/gnome/shell/extensions/opencodego-usage/"
 SETTINGS_BACKUP="${TMPDIR:-/tmp}/opencodego-gnome-settings.bak"
 RIG="$HERE/live-test.sh"
 # Fake but well-formed credentials for the stub scenarios
-STUB_WS="wrk_01KE20AQRQ9QR7N15TWGJBE2V9"
+STUB_WS="wrk_01EXAMPLE0000000000000000"
 STUB_COOKIE="st_0000000000000000000000000000000000"
 
 # QUICK=1 compresses idle margins for routine checks. Every scenario and assertion

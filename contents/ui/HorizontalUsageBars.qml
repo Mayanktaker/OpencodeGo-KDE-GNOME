@@ -8,6 +8,7 @@ import org.kde.plasma.plasmoid 2.0
 import org.kde.plasma.components 3.0 as PlasmaComponents
 import org.kde.kirigami as Kirigami
 import "../code/api.js" as Api
+import "../code/ThemePresets.js" as ThemePresets
 
 Item {
     id: horizontalRoot
@@ -30,19 +31,30 @@ Item {
     property real contentPadding: Math.max(4, Math.round(4 * uiScale))
     implicitHeight: barsColumn.implicitHeight + contentPadding * 2
 
+    // Configurable warning and critical percentage thresholds
+    readonly property int warnPercent: Plasmoid.configuration.warnPercent || 75
+    readonly property int criticalPercent: Plasmoid.configuration.criticalPercent || 90
+
     // Helper function to calculate usage values and percentage
     function getIntervalMetrics(dataset) {
-        if (!dataset || dataset.length === 0) return { used: 0, max: 100, pct: 0 };
+        if (!dataset || dataset.length === 0) return { used: 0, max: 100, pct: 0, usedFormatted: "", limitFormatted: "" };
         var lastItem = dataset[dataset.length - 1];
         var used = lastItem.value || 0;
         var max = lastItem.maxValue || 100;
         var pct = Math.min(100, Math.max(0, Math.round((used / max) * 100)));
-        return { used: used, max: max, pct: pct };
+        return {
+            used: used,
+            max: max,
+            pct: pct,
+            usedFormatted: lastItem.usedFormatted || "",
+            limitFormatted: lastItem.limitFormatted || ""
+        };
     }
 
-    // Helper function for percentage text color (highlights >=80% in amber/gold)
+    // Helper function for percentage text color based on configurable thresholds
     function percentageTextColor(pct) {
-        if (pct >= 80) return "#fbbf24";
+        if (pct >= criticalPercent) return ThemePresets.STATUS_COLORS.critical;
+        if (pct >= warnPercent) return ThemePresets.STATUS_COLORS.warn;
         return horizontalRoot.textColor;
     }
 
@@ -80,9 +92,9 @@ Item {
         // "Rolling" alone is ambiguous, so its 5-hour window is spelled out as the console does.
         Repeater {
             model: [
-                { id: "hourly", title: i18n("Rolling (5h)"), icon: "preferences-system-time", data: usageData ? usageData.hourly : [] },
-                { id: "weekly", title: i18n("Weekly"), icon: "office-calendar", data: usageData ? usageData.weekly : [] },
-                { id: "monthly", title: i18n("Monthly"), icon: "view-calendar", data: usageData ? usageData.monthly : [] }
+                { id: "hourly", title: i18n("Rolling (5h)"), icon: "chronometer-symbolic", data: usageData ? usageData.hourly : [] },
+                { id: "weekly", title: i18n("Weekly"), icon: "view-calendar-week-symbolic", data: usageData ? usageData.weekly : [] },
+                { id: "monthly", title: i18n("Monthly"), icon: "view-calendar-month-symbolic", data: usageData ? usageData.monthly : [] }
             ]
 
             // Individual progress bar item container
@@ -101,9 +113,10 @@ Item {
                     // Optional bar icon
                     Kirigami.Icon {
                         source: modelData.icon
-                        implicitWidth: Math.round(12 * uiScale)
-                        implicitHeight: Math.round(12 * uiScale)
+                        implicitWidth: Math.round(14 * uiScale)
+                        implicitHeight: Math.round(14 * uiScale)
                         color: horizontalRoot.textColor
+                        opacity: 0.85
                         visible: horizontalRoot.showIcons
                     }
 
@@ -190,7 +203,9 @@ Item {
 
                     QQC2.ToolTip.visible: barMouseArea.containsMouse
                     QQC2.ToolTip.delay: 100
-                    QQC2.ToolTip.text: modelData.title + ": " + metrics.used + " of " + metrics.max + " (" + metrics.pct + "% used)"
+                    QQC2.ToolTip.text: (metrics.usedFormatted && metrics.limitFormatted)
+                        ? modelData.title + ": " + metrics.usedFormatted + " / " + metrics.limitFormatted + " (" + metrics.pct + "% used)"
+                        : modelData.title + ": " + metrics.used + " of " + metrics.max + " (" + metrics.pct + "% used)"
                 }
             }
         }

@@ -75,9 +75,17 @@ PlasmoidItem {
     }
 
     // Loads the persisted history for the current workspace (a new id resets the series)
+    // and restores the newest snapshot as stale until the first live fetch completes
     function loadHistory() {
         var wsId = Api.extractWorkspaceId(Plasmoid.configuration.workspaceId || "");
         historyStore = Api.historyFromConfig(Plasmoid.configuration.usageHistory || "", wsId);
+        if (!usageData && Plasmoid.configuration.enableHistory !== false) {
+            var snap = Api.historySnapshotData(historyStore, wsId);
+            if (snap) {
+                usageData = snap;
+                usagePercent = snap.usagePercent || 0;
+            }
+        }
     }
 
     // Resolves the effective session cookie: keyring first, then migrate a legacy
@@ -239,6 +247,8 @@ PlasmoidItem {
 
         // Handler for workspaceId configuration change
         function onWorkspaceIdChanged() {
+            root.usageData = null;
+            root.usagePercent = 0;
             root.loadHistory();
             root.resolveSessionCookie(root.refreshData);
         }

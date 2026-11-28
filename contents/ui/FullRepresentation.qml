@@ -8,6 +8,7 @@ import org.kde.plasma.plasmoid 2.0
 import org.kde.plasma.components 3.0 as PlasmaComponents
 import org.kde.kirigami as Kirigami
 import "../code/api.js" as Api
+import "../code/ThemePresets.js" as ThemePresets
 
 Rectangle {
     id: fullRoot
@@ -68,6 +69,7 @@ Rectangle {
         isMock: fullRoot.usageData ? Boolean(fullRoot.usageData.isMock) : false
         isLoading: fullRoot.isLoading
         usageData: fullRoot.usageData
+        errorMessage: fullRoot.errorMessage
         uiScale: fullRoot.uiScale
         cardCornerRadius: fullRoot.cardCornerRadius
         onRequestRefresh: fullRoot.requestRefresh()
@@ -88,20 +90,38 @@ Rectangle {
         Rectangle {
             visible: fullRoot.errorMessage !== ""
             Layout.fillWidth: true
-            implicitHeight: errorText.implicitHeight + 8
-            radius: 4
-            color: Qt.alpha("#ff5555", 0.15)
-            border.color: "#ff5555"
+            implicitHeight: errorRow.implicitHeight + 12
+            radius: 6
+            color: Qt.alpha(ThemePresets.STATUS_COLORS.critical, 0.15)
+            border.color: ThemePresets.STATUS_COLORS.critical
             border.width: 1
 
-            Text {
-                id: errorText
-                anchors.centerIn: parent
-                width: parent.width - 16
-                wrapMode: Text.WordWrap
-                text: fullRoot.errorMessage
-                font.pixelSize: Kirigami.Units.gridUnit * 0.5
-                color: "#ff5555"
+            RowLayout {
+                id: errorRow
+                anchors.fill: parent
+                anchors.margins: 6
+                spacing: 6
+
+                Text {
+                    id: errorText
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: fullRoot.errorMessage
+                    font.pixelSize: Kirigami.Units.gridUnit * 0.5
+                    color: ThemePresets.STATUS_COLORS.critical
+                }
+
+                QQC2.Button {
+                    visible: Api.isAuthError(fullRoot.errorMessage) || !Plasmoid.configuration.workspaceId
+                    text: i18n("Settings")
+                    icon.name: "configure"
+                    flat: true
+                    font.pixelSize: Kirigami.Units.gridUnit * 0.48
+                    onClicked: {
+                        var cfgAction = Plasmoid.internalAction("configure");
+                        if (cfgAction) cfgAction.trigger();
+                    }
+                }
             }
         }
 
@@ -127,7 +147,21 @@ Rectangle {
             uiScale: fullRoot.uiScale
         }
 
-        // Footer — timestamp label and busy spinner
+        // Hidden clipboard bridge for one-click summary copy
+        TextEdit {
+            id: clipboardHelper
+            visible: false
+        }
+
+        // Resets the "Copied!" state after 1.5s
+        Timer {
+            id: copiedResetTimer
+            interval: 1500
+            repeat: false
+            onTriggered: copySummaryBtn.copied = false
+        }
+
+        // Footer — timestamp label, busy spinner, and Copy Summary action
         RowLayout {
             Layout.fillWidth: true
             spacing: Math.round(4 * fullRoot.uiScale)
@@ -151,6 +185,25 @@ Rectangle {
                 color: fullRoot.textColor
                 // Ellipsize instead of wrapping when the card is at its narrowest width
                 elide: Text.ElideRight
+            }
+
+            // One-click clipboard copy button for usage summary
+            QQC2.ToolButton {
+                id: copySummaryBtn
+                property bool copied: false
+                visible: fullRoot.usageData !== null
+                implicitHeight: Math.round(20 * fullRoot.uiScale)
+                icon.name: copied ? "dialog-ok-apply" : "edit-copy"
+                text: copied ? i18n("Copied") : i18n("Copy")
+                font.pixelSize: Math.round(Kirigami.Units.gridUnit * 0.48 * fullRoot.uiScale)
+                Accessible.name: i18n("Copy usage summary")
+                onClicked: {
+                    clipboardHelper.text = Api.formatUsageSummary(fullRoot.usageData);
+                    clipboardHelper.selectAll();
+                    clipboardHelper.copy();
+                    copied = true;
+                    copiedResetTimer.restart();
+                }
             }
         }
     }

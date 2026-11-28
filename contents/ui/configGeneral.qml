@@ -94,7 +94,7 @@ Item {
         QQC2.TextField {
             id: workspaceIdField
             Kirigami.FormData.label: i18n("Workspace ID:")
-            placeholderText: i18n("e.g. wrk_01KE20AQRQ9QR7N15TWGJBE2V9 or Console URL")
+            placeholderText: i18n("e.g. wrk_01EXAMPLE0000000000000000 or Console URL")
             Layout.fillWidth: true
             onTextEdited: {
                 var extracted = Api.extractWorkspaceId(text);
@@ -238,7 +238,7 @@ Item {
             Layout.fillWidth: true
             type: Kirigami.Information
             visible: true
-            text: i18n("To configure the widget:\n1. Open your workspace in the OpenCode Console (opencode.ai/console/wrk_.../go) and sign in.\n2. Copy the Workspace ID from the URL — it starts with 'wrk_' (e.g. wrk_01KE20AQRQ9QR7N15TWGJBE2V9).\n3. Press F12 -> Application (or Storage) -> Cookies -> opencode.ai -> copy the entire '__Host-console_session' cookie value (a short token, about 39 characters).\n4. Paste both values above, then click Test Connection. The session cookie is stored in your system keyring (KWallet/Secret Service), not in the widget config.\n5. Leave the fields empty to return to Demo Mode.")
+            text: i18n("To configure the widget:\n1. Open your workspace in the OpenCode Console (opencode.ai/console/wrk_.../go) and sign in.\n2. Copy the Workspace ID from the URL — it starts with 'wrk_' (e.g. wrk_01EXAMPLE0000000000000000).\n3. Press F12 -> Application (or Storage) -> Cookies -> opencode.ai -> copy the entire '__Host-console_session' cookie value (a short token, about 39 characters).\n4. Paste both values above, then click Test Connection. The session cookie is stored in your system keyring (KWallet/Secret Service), not in the widget config.\n5. Leave the fields empty to return to Demo Mode.")
         }
     }
 }

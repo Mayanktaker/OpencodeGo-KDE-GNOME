@@ -1,6 +1,16 @@
 <!-- © Mayanktaker Computers & Web Development | https://mayanktaker.com -->
 # Changelog — OpenCode Go Usage Tracker
 
+## v2.12.0
+
+**What's new**
+- **Instant usage numbers on startup in KDE.** The widget now restores your last known usage snapshot right away after login or restart, marked as stale until fresh figures arrive.
+- **Status pill and quick actions in the KDE card header.** See `LIVE`, `STALE`, `DEMO MODE`, `AUTH ERROR`, or `OFFLINE` at a glance, and jump straight to the OpenCode Console or Widget Settings from the header.
+- **One-click Copy in the KDE footer.** Copy a clean summary of your Rolling, Weekly, and Monthly usage to your clipboard, and jump directly to Settings from credential error banners.
+- **Customizable warning and critical thresholds in KDE.** Choose the percentages where your panel badge, tray badge, and bar percentages turn amber and red in Appearance settings.
+- **Four new themes and cleaner palettes.** Added Rosé Pine, Kanagawa Wave, Everforest Dark, and GitHub Dark, alongside improved contrast on Solarized and Breeze Light themes.
+- **Dollar amounts in KDE bar tooltips.** Hovering any usage bar now shows your spent and total dollar amounts alongside the percentage.
+
 ## v2.11.0
 
 **What's new**
